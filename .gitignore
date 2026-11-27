@@ -1,0 +1,5 @@
+firmware/src/config.py
+servidor/dados.db
+__pycache__/
+.DS_Store
+servidor/dados.db-*

@@ -1,0 +1,112 @@
+openapi: 3.0.3
+info:
+  title: Sensor de Nível de Caixa d'Água
+  version: 2.0.0
+  description: |
+    A placa BlackBoard Wisdom envia leituras do nível (potenciômetro deslizante) e o
+    servidor as distribui em tempo real para o dashboard via Server-Sent Events.
+servers:
+  - url: http://localhost:8091
+paths:
+  /api/leituras:
+    post:
+      summary: Registra uma leitura do sensor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeituraEntrada' }
+      responses:
+        '201':
+          description: Leitura registrada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Leitura' }
+        '422':
+          description: Leitura inválida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+  /api/estado:
+    get:
+      summary: Estado atual de cada caixa, histórico recente e últimos eventos
+      parameters:
+        - name: minutos
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 1440, default: 10 }
+      responses:
+        '200':
+          description: Estado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Estado' }
+  /api/stream:
+    get:
+      summary: Fluxo em tempo real (text/event-stream)
+      description: |
+        Eventos `leitura` (dados = Leitura) e `alerta` (dados = Evento).
+        Um comentário `: ping` é enviado a cada 10 s para manter a conexão.
+      responses:
+        '200':
+          description: Fluxo SSE
+          content:
+            text/event-stream:
+              schema: { type: string }
+  /health:
+    get:
+      summary: Saúde do servidor
+      responses:
+        '200':
+          description: OK
+components:
+  schemas:
+    LeituraEntrada:
+      type: object
+      required: [dispositivo_id, nivel_pct, faixa_pct]
+      properties:
+        dispositivo_id: { type: string, maxLength: 40, example: caixa-01 }
+        nivel_pct: { type: integer, minimum: 0, maximum: 100, description: Nível contínuo lido no slider }
+        faixa_pct: { type: integer, enum: [25, 50, 75, 100], description: Faixa mostrada no bar graph }
+        critico: { type: boolean, description: Verdadeiro quando faixa_pct = 25 }
+        seq: { type: integer, description: Contador de envios desde o boot }
+    Leitura:
+      allOf:
+        - $ref: '#/components/schemas/LeituraEntrada'
+        - type: object
+          properties:
+            id: { type: integer }
+            recebido_em: { type: string, format: date-time }
+    Evento:
+      type: object
+      properties:
+        id: { type: integer }
+        dispositivo_id: { type: string }
+        tipo: { type: string, enum: [critico_inicio, critico_fim] }
+        nivel_pct: { type: integer }
+        ocorrido_em: { type: string, format: date-time }
+    Estado:
+      type: object
+      properties:
+        agora: { type: string, format: date-time }
+        dispositivos:
+          type: array
+          description: Uma entrada por caixa d'água (dispositivo) que já enviou leituras
+          items:
+            type: object
+            properties:
+              dispositivo_id: { type: string }
+              atual: { $ref: '#/components/schemas/Leitura' }
+              historico:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    t: { type: string, format: date-time }
+                    nivel_pct: { type: integer }
+        eventos:
+          type: array
+          items: { $ref: '#/components/schemas/Evento' }
+    Erro:
+      type: object
+      properties:
+        erro: { type: string }
