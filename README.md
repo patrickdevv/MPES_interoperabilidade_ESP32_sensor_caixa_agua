@@ -85,3 +85,24 @@ Porta serial no macOS: `/dev/cu.usbserial-*`. A saída serial registra cada muda
 | Buzzer externo | D25 (conector SERVO) |
 | Temperatura e umidade HTU21D | I2C 0x40 (usa só a temperatura) |
 | Gestos/luz/proximidade APDS-9960 | I2C 0x39 (usa só a luz ambiente) |
+
+## Especificação e versões
+
+O que a solução faz e não faz, as funcionalidades com critério de aceite, as interfaces, a arquitetura com o Firebase e o plano de versões estão na [especificação](docs/especificacao.md). Cada sprint termina numa tag e numa release, descritas no [CHANGELOG](CHANGELOG.md).
+
+| Versão | Sprint | Entrega |
+|---|---|---|
+| v0.1.0 | 0. Concepção | Especificação, arquitetura, plano de versões e repositório |
+| v0.2.0 | 1. Dispositivo e interface local | Sensores, atuadores, telas, navegação e ajuste do limite, sem rede |
+| v0.3.0 | 2. Conectividade e dados | Wi-Fi, reconexão, login, horário, estado atual e histórico no Firebase |
+| v0.4.0 | 3. Dashboard | Login, tempo real, online e offline, gráficos com filtro |
+| v1.0.0 | 4. Comandos, alarmes e fechamento | Comandos com confirmação, alarmes, eventos, testes e demonstração |
+
+## Autores
+
+- Lucas Falcão
+- Patrick Iarrocheski
+
+## Uso de IA
+
+Usamos IA generativa para apoiar a ideação, a escrita da especificação e da documentação e o desenvolvimento do firmware e do dashboard. Todo o conteúdo foi revisado pela dupla, que responde por ele e sabe explicar cada parte.
