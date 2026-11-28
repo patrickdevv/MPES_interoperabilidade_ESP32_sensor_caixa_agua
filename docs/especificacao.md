@@ -32,7 +32,7 @@ Cada integrante propôs ideias, e cada uma recebeu de 1 a 5 em valor, em viabili
 - Detecta a tampa aberta pela luz que entra na caixa.
 - Percebe a bomba funcionando pela vibração e pelo ruído.
 - Mede a temperatura e a umidade da casa de máquinas, e a umidade alta indica vazamento.
-- Deixa o zelador navegar pelas telas com o botão e com gestos, ajustar o limite mínimo no slider e reconhecer o alarme.
+- Deixa o zelador navegar pelas telas com o botão e com gestos, ajustar o limite mínimo na tela Limite e reconhecer o alarme.
 - Continua funcionando sem internet e reconecta sozinha.
 - Manda o estado ao Firebase a cada 5 s e grava o histórico a cada 30 s.
 - Mostra as torres no dashboard em tempo real, com online e offline, gráficos com filtro de período e o registro dos eventos.
@@ -53,9 +53,9 @@ Versões: v0.2.0 é a placa sozinha, v0.3.0 a nuvem, v0.4.0 o dashboard e v1.0.0
 
 | ID | Funcionalidade | Prioridade | Sensores e atuadores | Versão | Critério de aceite |
 |---|---|---|---|---|---|
-| F01 | Medir o nível da caixa | Obrigatória | Proximidade (APDS-9960) | v0.2.0 | Com o recipiente calibrado vazio e cheio, o display mostra de 0 a 100%, e a leitura muda em até 1 s quando a água sobe ou desce |
+| F01 | Medir o nível da caixa | Obrigatória | Slider, que simula o nível | v0.2.0 | Com o slider de uma ponta à outra, o display vai de 0 a 100%, e a leitura muda em até 1 s |
 | F02 | Mostrar o nível no bar graph | Obrigatória | Bar graph | v0.2.0 | Cada LED aceso vale 25% do nível. Com 60%, ficam 2 LEDs acesos |
-| F03 | Ajustar o limite mínimo na placa | Obrigatória | Slider, display | v0.2.0 | Mover o slider muda o limite na tela em até 1 s (de 10 a 60%), e o alarme passa a usar o limite novo |
+| F03 | Ajustar o limite mínimo na placa | Obrigatória | Botão, gestos, display | v0.2.0 | Na tela Limite, o gesto para cima ou para baixo (ou segurar o botão) muda o limite de 5 em 5, de 10 a 60%, na tela em até 1 s, e o alarme passa a usar o limite novo |
 | F04 | Indicar o estado no LED RGB | Obrigatória | LED RGB | v0.2.0 | Apagado é normal, amarelo piscando é atenção (nível até 25 pontos acima do limite) e vermelho piscando é crítico (nível no limite ou abaixo). Com o limite padrão de 25%, a atenção vai de 26 a 50% |
 | F05 | Detectar a tampa aberta | Obrigatória | Luminosidade (APDS-9960) | v0.2.0 | Luz acima do limiar por 3 s gera o alarme "tampa aberta" |
 | F06 | Perceber a bomba funcionando | Obrigatória | Acelerômetro (MMA8452Q), som | v0.2.0 | Vibração e ruído acima do limiar por 2 s mostram "bomba ligada" na tela. Picos viram eventos |
@@ -93,17 +93,19 @@ Versões: v0.2.0 é a placa sozinha, v0.3.0 a nuvem, v0.4.0 o dashboard e v1.0.0
 | 1. Nível | O nível em % grande, o limite mínimo e o estado (normal, atenção, alarme) |
 | 2. Ambiente | Temperatura e umidade da casa de máquinas e a luz na caixa |
 | 3. Bomba | Vibração e ruído relativos e se a bomba está ligada |
-| 4. Conexão | Sinal do Wi-Fi, nuvem ligada ou não, último envio e o nome da torre |
-| 5. Alarmes | O alarme ativo e se foi reconhecido, e a última mensagem da administradora |
+| 4. Limite | O limite mínimo em % grande e como mudá-lo |
+| 5. Conexão | Sinal do Wi-Fi, nuvem ligada ou não, último envio e o nome da torre |
+| 6. Alarmes | O alarme ativo e se foi reconhecido, e a última mensagem da administradora |
 
 | Controle | Função |
 |---|---|
-| Botão | Clique curto vai à próxima tela. Clique longo (1 s) reconhece o alarme |
-| Gestos | Direita avança, esquerda volta e para cima reconhece o alarme |
-| Slider | Limite mínimo do nível, de 10 a 60% |
+| Botão | Clique curto vai à próxima tela. Clique longo (1 s) reconhece o alarme e, na tela Limite, soma 5 ao limite |
+| Gestos | Direita avança, esquerda volta e para cima reconhece o alarme. Na tela Limite, para cima e para baixo mudam o limite de 5 em 5 |
+| Slider | O nível da água, de 0 a 100% (simula o sensor de nível) |
+| Proximidade | Acende o display quando alguém chega perto, e ele apaga depois de 60 s sem ninguém |
 | Bar graph | O nível, 25% por LED |
-| LED RGB | Verde normal, amarelo atenção, vermelho alarme e vermelho piscando alarme não reconhecido |
-| Display | As cinco telas e, por 10 s, a mensagem que chegar do dashboard |
+| LED RGB | Apagado normal, amarelo piscando atenção, vermelho piscando alarme não reconhecido e vermelho fixo alarme reconhecido |
+| Display | As seis telas e, por 10 s, a mensagem que chegar do dashboard |
 
 ### Remota (o dashboard, para a administradora)
 
@@ -162,7 +164,7 @@ acesso/
 
 **Online ou offline.** A placa grava `vistoPorUltimo` com o horário do próprio servidor. O dashboard considera offline a torre sem atualização há mais de 15 s (três envios perdidos), usando a diferença de relógio que o Firebase informa, e não o relógio do computador.
 
-**Qual limite vale.** O mais recente. A placa e o dashboard gravam `config/limite` com `atualizadoEm` e `origem`. O slider só muda o limite quando é mexido (variação acima de 3 pontos), então um limite vindo do dashboard vale até alguém mexer no slider.
+**Qual limite vale.** O mais recente. A placa e o dashboard gravam `config/limite` com `atualizadoEm` e `origem`. Na placa, o limite só muda quando o zelador o ajusta na tela Limite, então um limite vindo do dashboard vale até o próximo ajuste na placa.
 
 **Comando sem repetição.** A placa só executa comando com `estado` pendente e marca executado logo depois, com o horário. Ao reiniciar ou reconectar, ela lê só os pendentes, e um comando pendente há mais de 10 minutos é descartado como vencido.
 
@@ -172,7 +174,7 @@ acesso/
 
 | Risco | Plano B |
 |---|---|
-| A proximidade não mede bem a superfície da água | Calibrar com um anteparo que boia no recipiente. Se ainda falhar, o nível vem de um modelo simulado (a bomba enche, o consumo esvazia), e a proximidade passa a acordar a tela quando o zelador chega perto |
+| A proximidade não mede bem a superfície da água | Aconteceu. Decisão da dupla em 28/11: o slider simula o nível, e a proximidade acende a tela quando o zelador chega perto |
 | A rede da sala não deixa a placa conectar | Roteador do celular em 2,4 GHz |
 | HTTPS deixa a placa lenta ou sem memória | Envios curtos e um por vez, fora do caminho do botão |
 | Só uma placa funcionando | A segunda torre roda num simulador que manda o mesmo JSON |
