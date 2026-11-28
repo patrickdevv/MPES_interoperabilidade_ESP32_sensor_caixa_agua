@@ -14,6 +14,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 - Celular: na capa, o menu fica só com o tema, o instalar e o Entrar, e o herói, as seções e o rodapé ganham tamanhos e espaços de celular. No login, a vitrine das caixas sai, e o formulário vem logo.
 - `firebase.json`: `sw.js` e o manifest com `Cache-Control: no-cache`, para uma versão nova chegar logo.
 - `dashboard/sw.js`: os arquivos do próprio site vêm sempre da rede primeiro, e o cache só serve para abrir sem internet. Um deploy novo chega inteiro, sem trocar o nome do cache à mão. As fontes e o SDK do Firebase, que têm a versão no endereço, seguem vindo do cache.
+- A especificação passa a descrever o slider como o nível (F01), o limite na tela Limite com gestos e botão (F03), as seis telas e a proximidade acendendo o display, como decidido em 28/11. Falta validar com o professor.
+- O README descreve o sistema de hoje: o que a placa grava, torres novas pelo `/acesso`, a gravação com o `gravar.sh`, todo o hardware usado e os testes.
 - O `dashboard/estilo.css`, que tinha passado de 500 linhas, vira três: `base.css` (cores, temas, animações e peças comuns), `capa.css` (capa e login) e `sistema.css` (Painel e Dados). Nenhuma regra mudou.
 - A regra do estado (crítico até o limite, atenção até 25 pontos acima) fica num lugar só no sistema web, `dashboard/regras.js`, com teste em `testes/dashboard.test.mjs` (`node --test`).
 
