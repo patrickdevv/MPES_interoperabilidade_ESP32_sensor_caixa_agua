@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 1392 822" width="1392" height="822" role="img" aria-label="A placa envia por HTTPS REST um pacote a cada 5 segundos ao Realtime Database e busca comandos pendentes; o dashboard lê o banco em tempo real e cria comandos; o Hosting serve o dashboard.">
+  <style>
+    text { font-family: Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .fundo { fill: #FFFFFF; stroke: #E4E9F0; stroke-width: 1; }
+    .cx { fill: #FFFFFF; stroke: #C9D3E0; stroke-width: 1.2; }
+    .cx-tras { fill: #F9FAFC; stroke: #C9D3E0; stroke-width: 1.2; }
+    .faixa { fill: #F9FAFC; stroke: #E4E9F0; stroke-width: 1.2; }
+    .grupo { fill: #EEF3FA; stroke: #C9D3E0; stroke-width: 1.2; stroke-dasharray: 6 5; }
+    .pilula { fill: #F9FAFC; stroke: #E4E9F0; stroke-width: 1; }
+    .pilula-cmd { fill: #E8EFFF; stroke: #1D5CFF; stroke-width: 1.2; }
+    .divisa { stroke: #E4E9F0; stroke-width: 1; }
+    .vida { stroke: #C9D3E0; stroke-width: 1.2; stroke-dasharray: 4 5; }
+    .t-tit { font-family: Sora, Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-weight: 600; font-size: 15px; fill: #0C1A2B; }
+    .t-sub { font-weight: 600; font-size: 13.5px; fill: #0C1A2B; }
+    .t { font-size: 13px; fill: #44546A; }
+    .t-peq { font-size: 12px; fill: #6B7A90; }
+    .t-mono, .t-mono-cmd { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; fill: #26364B; }
+    .t-mono-cmd { font-weight: 500; fill: #0F3FC2; }
+    .t-cmd { font-weight: 600; font-size: 13px; fill: #0F3FC2; }
+    .t-caps { font-weight: 600; font-size: 11px; letter-spacing: .08em; fill: #6B7A90; }
+    .seta { stroke: #26364B; stroke-width: 1.5; fill: none; }
+    .seta-volta { stroke: #26364B; stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; }
+    .seta-cmd { stroke: #1D5CFF; stroke-width: 2; fill: none; }
+    .ponta { fill: #26364B; }
+    .ponta-cmd { fill: #1D5CFF; }
+    .barra-antes { fill: #E5484D; }
+    .barra-depois { fill: #12A57A; }
+    .linha-tls { stroke: #0C1A2B; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .eixo { stroke: #C9D3E0; stroke-width: 1; }
+  </style>
+  <rect class="fundo" x="-15.5" y="-15.5" width="1391" height="821" rx="14"/>
+          <defs>
+            <marker id="pb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ponta" d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="pc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ponta-cmd" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+
+          <!-- Firebase (fundo do grupo primeiro, para as setas ficarem por cima) -->
+          <rect class="grupo" x="500" y="30" width="380" height="660" rx="18"/>
+
+          <!-- protocolos -->
+          <text class="t-caps" x="400" y="62" text-anchor="middle">HTTPS · API REST</text>
+          <text class="t-caps" x="967" y="62" text-anchor="middle">SDK · TEMPO REAL</text>
+
+          <!-- Placa (torre-b atrás) -->
+          <rect class="cx-tras" x="52" y="102" width="260" height="530" rx="16"/>
+          <rect class="cx" x="40" y="90" width="260" height="530" rx="16"/>
+          <text class="t-tit" x="170" y="122" text-anchor="middle">Placa ESP32</text>
+          <text class="t-peq" x="170" y="142" text-anchor="middle">BlackBoard Wisdom</text>
+          <text class="t-mono" x="170" y="162" text-anchor="middle">torre-a · torre-b</text>
+
+          <rect class="faixa" x="62" y="190" width="216" height="150" rx="12"/>
+          <text class="t-sub" x="170" y="216" text-anchor="middle">Thread de rede</text>
+          <text class="t" x="170" y="246" text-anchor="middle">um envio a cada 5 s</text>
+          <text class="t" x="170" y="268" text-anchor="middle">comandos entre envios</text>
+          <text class="t" x="170" y="290" text-anchor="middle">refaz login e Wi-Fi</text>
+          <text class="t" x="170" y="312" text-anchor="middle">watchdog de 60 s</text>
+
+          <line class="seta" x1="170" y1="400" x2="170" y2="343" marker-end="url(#pb)"/>
+          <text class="t-peq" x="182" y="376">fila com trava</text>
+
+          <rect class="faixa" x="62" y="400" width="216" height="160" rx="12"/>
+          <text class="t-sub" x="170" y="426" text-anchor="middle">Laço principal</text>
+          <text class="t" x="170" y="452" text-anchor="middle">slider = nível da água</text>
+          <text class="t" x="170" y="474" text-anchor="middle">sensores I2C e ADC</text>
+          <text class="t" x="170" y="496" text-anchor="middle">6 telas, alarmes, limite</text>
+          <text class="t" x="170" y="518" text-anchor="middle">LED, bar graph, buzzer</text>
+          <text class="t" x="170" y="540" text-anchor="middle">relé da bomba (D33)</text>
+
+          <text class="t-peq" x="170" y="586" text-anchor="middle">MicroPython recompilado:</text>
+          <text class="t-peq" x="170" y="604" text-anchor="middle">48 KB livres para o TLS</text>
+
+          <!-- Zelador -->
+          <line class="seta" x1="150" y1="690" x2="150" y2="623" marker-end="url(#pb)"/>
+          <text class="t" x="140" y="660" text-anchor="end">controla</text>
+          <line class="seta" x1="190" y1="623" x2="190" y2="688" marker-end="url(#pb)"/>
+          <text class="t" x="200" y="660">vê e ouve</text>
+          <rect class="cx" x="95" y="690" width="150" height="70" rx="12"/>
+          <text class="t-sub" x="170" y="721" text-anchor="middle">Zelador</text>
+          <text class="t-peq" x="170" y="741" text-anchor="middle">na caixa</text>
+
+          <!-- Placa → Firebase -->
+          <line class="seta" x1="300" y1="125" x2="524" y2="125" marker-end="url(#pb)"/>
+          <text class="t" x="412" y="115" text-anchor="middle">login da placa</text>
+          <text class="t-peq" x="412" y="143" text-anchor="middle">token de 1 h</text>
+
+          <line class="seta" x1="278" y1="240" x2="524" y2="240" marker-end="url(#pb)"/>
+          <text class="t-sub" x="401" y="230" text-anchor="middle">PATCH a cada 5 s</text>
+          <text class="t-peq" x="401" y="257" text-anchor="middle">estado, eventos, histórico</text>
+
+          <line class="seta-cmd" x1="526" y1="290" x2="280" y2="290" marker-end="url(#pc)"/>
+          <text class="t-cmd" x="401" y="281" text-anchor="middle">GET pendentes</text>
+
+          <line class="seta-cmd" x1="278" y1="326" x2="524" y2="326" marker-end="url(#pc)"/>
+          <text class="t-cmd" x="401" y="345" text-anchor="middle">PATCH executado</text>
+
+          <!-- Firebase -->
+          <text class="t-tit" x="690" y="62" text-anchor="middle">Firebase · caixa-dagua-54c28</text>
+
+          <rect class="cx" x="526" y="90" width="328" height="70" rx="12"/>
+          <text class="t-sub" x="690" y="119" text-anchor="middle">Authentication</text>
+          <text class="t-peq" x="690" y="141" text-anchor="middle">uma conta por placa e a da administradora</text>
+
+          <rect class="cx" x="526" y="200" width="328" height="340" rx="12"/>
+          <text class="t-sub" x="690" y="227" text-anchor="middle">Realtime Database</text>
+          <text class="t-mono" x="546" y="260">devices/{torre}/</text>
+          <text class="t-mono" x="568" y="284">status, latest</text>
+          <text class="t-peq" x="834" y="284" text-anchor="end">placa, 5 s</text>
+          <text class="t-mono" x="568" y="308">history</text>
+          <text class="t-peq" x="834" y="308" text-anchor="end">placa, 30 s</text>
+          <text class="t-mono" x="568" y="332">events</text>
+          <text class="t-peq" x="834" y="332" text-anchor="end">placa, ao ocorrer</text>
+          <text class="t-mono" x="568" y="356">config/limite</text>
+          <text class="t-peq" x="834" y="356" text-anchor="end">placa e painel</text>
+          <text class="t-mono-cmd" x="568" y="380">commands</text>
+          <text class="t-cmd" x="834" y="380" text-anchor="end">painel cria</text>
+          <text class="t-cmd" x="834" y="399" text-anchor="end">placa confirma</text>
+          <text class="t-mono" x="546" y="432">acesso/</text>
+          <text class="t-peq" x="834" y="432" text-anchor="end">só pelo console</text>
+          <text class="t-mono" x="568" y="454">admins, placas</text>
+          <line class="divisa" x1="546" y1="478" x2="834" y2="478"/>
+          <text class="t" x="690" y="503" text-anchor="middle">Regras: tudo exige login; cada placa</text>
+          <text class="t" x="690" y="523" text-anchor="middle">grava só a própria torre</text>
+
+          <rect class="cx" x="526" y="590" width="328" height="70" rx="12"/>
+          <text class="t-sub" x="690" y="619" text-anchor="middle">Hosting</text>
+          <text class="t-mono" x="690" y="641" text-anchor="middle">caixa-dagua-54c28.web.app</text>
+
+          <!-- Firebase ↔ Dashboard -->
+          <line class="seta" x1="1080" y1="125" x2="856" y2="125" marker-end="url(#pb)"/>
+          <text class="t" x="967" y="115" text-anchor="middle">login da administradora</text>
+
+          <line class="seta" x1="854" y1="250" x2="1078" y2="250" marker-end="url(#pb)"/>
+          <text class="t-sub" x="967" y="240" text-anchor="middle">tempo real</text>
+          <text class="t-peq" x="967" y="267" text-anchor="middle">torres, histórico, eventos</text>
+
+          <line class="seta-cmd" x1="1080" y1="420" x2="856" y2="420" marker-end="url(#pc)"/>
+          <text class="t-cmd" x="967" y="411" text-anchor="middle">novo comando</text>
+          <text class="t-peq" x="967" y="437" text-anchor="middle">estado pendente</text>
+
+          <path class="seta" d="M854,625 H1000 V520 H1078" marker-end="url(#pb)"/>
+          <text class="t" x="927" y="615" text-anchor="middle">HTML, CSS e JS</text>
+
+          <!-- Dashboard -->
+          <rect class="cx" x="1080" y="90" width="240" height="470" rx="16"/>
+          <text class="t-tit" x="1200" y="122" text-anchor="middle">Dashboard web</text>
+          <text class="t-peq" x="1200" y="142" text-anchor="middle">no navegador</text>
+          <rect class="pilula" x="1110" y="228" width="180" height="36" rx="9"/>
+          <text class="t" x="1200" y="251" text-anchor="middle">Painel</text>
+          <rect class="pilula" x="1110" y="276" width="180" height="36" rx="9"/>
+          <text class="t" x="1200" y="299" text-anchor="middle">Dados e gráficos</text>
+          <rect class="pilula-cmd" x="1110" y="402" width="180" height="36" rx="9"/>
+          <text class="t-cmd" x="1200" y="425" text-anchor="middle">Comandos</text>
+          <text class="t-peq" x="1200" y="500" text-anchor="middle">offline após 15 s sem envio,</text>
+          <text class="t-peq" x="1200" y="518" text-anchor="middle">pelo relógio do servidor</text>
+
+          <!-- Administradora -->
+          <line class="seta" x1="1220" y1="562" x2="1220" y2="688" marker-end="url(#pb)"/>
+          <text class="t" x="1230" y="630">vê</text>
+          <line class="seta" x1="1180" y1="690" x2="1180" y2="563" marker-end="url(#pb)"/>
+          <text class="t" x="1170" y="630" text-anchor="end">comanda</text>
+          <rect class="cx" x="1125" y="690" width="150" height="70" rx="12"/>
+          <text class="t-sub" x="1200" y="721" text-anchor="middle">Administradora</text>
+          <text class="t-peq" x="1200" y="741" text-anchor="middle">no escritório</text>
+
+          <!-- legenda -->
+          <line class="seta" x1="526" y1="736" x2="562" y2="736"/>
+          <text class="t" x="570" y="740">dados e estado</text>
+          <line class="seta-cmd" x1="690" y1="736" x2="726" y2="736"/>
+          <text class="t-cmd" x="734" y="740">caminho de um comando</text>
+        </svg>

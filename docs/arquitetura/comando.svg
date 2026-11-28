@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 952 412" width="952" height="412" role="img" aria-label="Sequência: o dashboard cria o comando pendente no Firebase; a placa busca os pendentes a cada 5 segundos, executa e grava executado; o dashboard recebe a confirmação em tempo real.">
+  <style>
+    text { font-family: Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .fundo { fill: #FFFFFF; stroke: #E4E9F0; stroke-width: 1; }
+    .cx { fill: #FFFFFF; stroke: #C9D3E0; stroke-width: 1.2; }
+    .cx-tras { fill: #F9FAFC; stroke: #C9D3E0; stroke-width: 1.2; }
+    .faixa { fill: #F9FAFC; stroke: #E4E9F0; stroke-width: 1.2; }
+    .grupo { fill: #EEF3FA; stroke: #C9D3E0; stroke-width: 1.2; stroke-dasharray: 6 5; }
+    .pilula { fill: #F9FAFC; stroke: #E4E9F0; stroke-width: 1; }
+    .pilula-cmd { fill: #E8EFFF; stroke: #1D5CFF; stroke-width: 1.2; }
+    .divisa { stroke: #E4E9F0; stroke-width: 1; }
+    .vida { stroke: #C9D3E0; stroke-width: 1.2; stroke-dasharray: 4 5; }
+    .t-tit { font-family: Sora, Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-weight: 600; font-size: 15px; fill: #0C1A2B; }
+    .t-sub { font-weight: 600; font-size: 13.5px; fill: #0C1A2B; }
+    .t { font-size: 13px; fill: #44546A; }
+    .t-peq { font-size: 12px; fill: #6B7A90; }
+    .t-mono, .t-mono-cmd { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; fill: #26364B; }
+    .t-mono-cmd { font-weight: 500; fill: #0F3FC2; }
+    .t-cmd { font-weight: 600; font-size: 13px; fill: #0F3FC2; }
+    .t-caps { font-weight: 600; font-size: 11px; letter-spacing: .08em; fill: #6B7A90; }
+    .seta { stroke: #26364B; stroke-width: 1.5; fill: none; }
+    .seta-volta { stroke: #26364B; stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; }
+    .seta-cmd { stroke: #1D5CFF; stroke-width: 2; fill: none; }
+    .ponta { fill: #26364B; }
+    .ponta-cmd { fill: #1D5CFF; }
+    .barra-antes { fill: #E5484D; }
+    .barra-depois { fill: #12A57A; }
+    .linha-tls { stroke: #0C1A2B; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .eixo { stroke: #C9D3E0; stroke-width: 1; }
+  </style>
+  <rect class="fundo" x="-15.5" y="-15.5" width="951" height="411" rx="14"/>
+          <defs>
+            <marker id="sb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ponta" d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="sc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ponta-cmd" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <rect class="cx" x="60" y="16" width="160" height="42" rx="10"/>
+          <text class="t-sub" x="140" y="42" text-anchor="middle">Dashboard</text>
+          <rect class="cx" x="380" y="16" width="160" height="42" rx="10"/>
+          <text class="t-sub" x="460" y="42" text-anchor="middle">Realtime Database</text>
+          <rect class="cx" x="700" y="16" width="160" height="42" rx="10"/>
+          <text class="t-sub" x="780" y="42" text-anchor="middle">Placa</text>
+          <line class="vida" x1="140" y1="58" x2="140" y2="364"/>
+          <line class="vida" x1="460" y1="58" x2="460" y2="364"/>
+          <line class="vida" x1="780" y1="58" x2="780" y2="364"/>
+
+          <line class="seta-cmd" x1="140" y1="96" x2="458" y2="96" marker-end="url(#sc)"/>
+          <text class="t-cmd" x="300" y="88" text-anchor="middle">push: bomba ligar, pendente</text>
+          <line class="seta-volta" x1="460" y1="128" x2="142" y2="128" marker-end="url(#sb)"/>
+          <text class="t" x="300" y="122" text-anchor="middle">aparece "pendente"</text>
+
+          <line class="seta-cmd" x1="780" y1="170" x2="462" y2="170" marker-end="url(#sc)"/>
+          <text class="t-cmd" x="620" y="162" text-anchor="middle">GET pendentes (até 5 s depois)</text>
+          <line class="seta-volta" x1="460" y1="202" x2="778" y2="202" marker-end="url(#sb)"/>
+          <text class="t" x="620" y="196" text-anchor="middle">bomba ligar</text>
+
+          <rect class="pilula-cmd" x="660" y="222" width="240" height="44" rx="8"/>
+          <text class="t-cmd" x="780" y="241" text-anchor="middle">executa: liga o relé D33</text>
+          <text class="t-peq" x="780" y="257" text-anchor="middle">com mais de 10 min, marca "vencido"</text>
+
+          <line class="seta-cmd" x1="780" y1="296" x2="462" y2="296" marker-end="url(#sc)"/>
+          <text class="t-cmd" x="620" y="288" text-anchor="middle">PATCH: executado, executadoEm</text>
+          <line class="seta-volta" x1="460" y1="336" x2="142" y2="336" marker-end="url(#sb)"/>
+          <text class="t" x="300" y="330" text-anchor="middle">"executado" com horário, em tempo real</text>
+        </svg>
