@@ -1,0 +1,41 @@
+diff --git a/ports/esp32/boards/sdkconfig.base b/ports/esp32/boards/sdkconfig.base
+index 97f3e45..7c0f4d5 100644
+--- a/ports/esp32/boards/sdkconfig.base
++++ b/ports/esp32/boards/sdkconfig.base
+@@ -64,7 +64,7 @@ CONFIG_MBEDTLS_PLATFORM_TIME_ALT=y
+ CONFIG_MBEDTLS_HAVE_TIME=y
+ 
+ # Enable DTLS
+-CONFIG_MBEDTLS_SSL_PROTO_DTLS=y
++CONFIG_MBEDTLS_SSL_PROTO_DTLS=n
+ 
+ # Disable ALPN support as it's not implemented in MicroPython
+ CONFIG_MBEDTLS_SSL_ALPN=n
+@@ -157,3 +157,9 @@ CONFIG_LWIP_MAX_ACTIVE_TCP=12
+ # Enable new I2C slave API, and disable conflict check.
+ CONFIG_I2C_SKIP_LEGACY_CONFLICT_CHECK=y
+ CONFIG_I2C_ENABLE_SLAVE_DRIVER_VERSION_2=y
++
++# Caixa d'agua: buffers do TLS dinamicos (alocam so o tamanho de cada registro e liberam depois
++# do uso; menos pico e menos fragmentacao). Exige o DTLS desligado (acima).
++CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
++CONFIG_MBEDTLS_DYNAMIC_FREE_CONFIG_DATA=y
++CONFIG_MBEDTLS_DYNAMIC_FREE_CA_CERT=y
+diff --git a/ports/esp32/gccollect.c b/ports/esp32/gccollect.c
+index e6c17fd..8e34738 100644
+--- a/ports/esp32/gccollect.c
++++ b/ports/esp32/gccollect.c
+@@ -82,7 +82,12 @@ void gc_collect(void) {
+ // The largest new region that is available to become Python heap is the largest
+ // free block in the ESP-IDF system heap.
+ size_t gc_get_max_new_split(void) {
+-    return heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
++    // Caixa d'agua: o heap do Python so cresce se deixar 48 KB livres no sistema, para o
++    // TLS (cada conexao HTTPS precisa de ~33 KB num bloco so). Sem isso o heap tomava o
++    // maior bloco livre e as conexoes com o Firebase falhavam (MBEDTLS_ERR_*_ALLOC_FAILED).
++    size_t livre = heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT);
++    const size_t reserva_tls = 48 * 1024;
++    return livre > reserva_tls ? livre - reserva_tls : 0;
+ }
+ 
+ #endif
