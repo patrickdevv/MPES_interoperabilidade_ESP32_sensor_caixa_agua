@@ -4,6 +4,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+### Adicionado
+- App instalável (PWA): `dashboard/manifest.webmanifest`, ícones da gota em `dashboard/icones/` (192, 512, maskable e o do iPhone) e o `dashboard/sw.js`, que guarda só a casca do sistema (HTML, CSS, JS, ícones e fontes) e nunca as chamadas do Firebase. A página abre mesmo sem rede, e os dados continuam vindo só do banco. Na capa, o botão "Instalar app" aparece quando o navegador oferece a instalação, e no iPhone mostra como adicionar à Tela de Início.
+- Na capa, o bloco "Especificação do protótipo", com o PDF para baixar (`dashboard/docs/nivel-especificacao-v1.4.pdf`), e o link "Especificação" no menu.
+
+### Alterado
+- Celular: o topo do sistema vira uma barra só de 56 px (gota, online, tema, som, conta e sair), e Painel e Dados vão para uma barra de navegação embaixo, como num app. Os títulos, os indicadores, os filtros (as torres rolam de lado), o gráfico e a tabela foram ajustados para 360 a 390 px, sem rolagem lateral. No computador, nada muda.
+- Celular: na capa, o menu fica só com o tema, o instalar e o Entrar, e o herói, as seções e o rodapé ganham tamanhos e espaços de celular. No login, a vitrine das caixas sai, e o formulário vem logo.
+- `firebase.json`: `sw.js` e o manifest com `Cache-Control: no-cache`, para uma versão nova chegar logo.
+
 ## [0.4.0] - 2026-11-28
 
 Sprint 3, dashboard de monitoramento. O dashboard passa a ler o Firebase e vira o sistema web da Nível, publicado em https://caixa-dagua-54c28.web.app.

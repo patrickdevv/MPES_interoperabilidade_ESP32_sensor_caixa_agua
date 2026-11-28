@@ -72,7 +72,7 @@ function rota() {
   if (doSistema) carregarTelas().then(agendar);
   if (doSistema && st.usuario === null) { location.replace("#/entrar"); return; }
   if (r === "entrar" && st.usuario) { location.replace("#/painel"); return; }
-  if (["historia", "como", "quem"].includes(r)) { if (st.tela !== "capa") location.replace("#/"); else $(r)?.scrollIntoView({ behavior: semMovimento() ? "auto" : "smooth" }); return; }
+  if (["historia", "como", "quem", "documentos"].includes(r)) { if (st.tela !== "capa") location.replace("#/"); else $(r)?.scrollIntoView({ behavior: semMovimento() ? "auto" : "smooth" }); return; }
   const tela = r === "entrar" ? "login" : doSistema ? "app" : "capa";
   const vista = doSistema ? r : null;
   if (tela === st.tela && vista === st.vista) return;
@@ -256,6 +256,29 @@ $("som").addEventListener("click", (e) => {
   if (st.som) { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); }
   aviso(st.som ? "Som do alarme ligado." : "Som do alarme desligado.");
 });
+
+// ------------------------------------------------------------ app instalável (PWA)
+// O sw.js guarda só a casca do sistema para abrir rápido; os dados do Firebase nunca passam pelo cache.
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+const instalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const iphone = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let pedidoInstalar = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); pedidoInstalar = e; $("instalar").hidden = false; });
+addEventListener("appinstalled", () => { pedidoInstalar = null; $("instalar").hidden = true; });
+// o Safari não oferece a instalação por código: o botão mostra como adicionar à Tela de Início
+if (iphone && !instalado()) $("instalar").hidden = false;
+$("instalar").addEventListener("click", async () => {
+  if (pedidoInstalar) {
+    const pedido = pedidoInstalar;
+    pedidoInstalar = null;
+    pedido.prompt();
+    await pedido.userChoice;
+    $("instalar").hidden = true; // se a pessoa recusar, o navegador oferece de novo mais tarde (beforeinstallprompt)
+    return;
+  }
+  if (iphone) $("dicaIos").hidden = false;
+});
+$("fecharDicaIos").addEventListener("click", () => { $("dicaIos").hidden = true; });
 
 setInterval(agendar, 1000);
 // reassinar o histórico a cada 5 min evita acumular o dia inteiro com a página aberta
