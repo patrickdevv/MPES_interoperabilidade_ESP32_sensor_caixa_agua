@@ -1,17 +1,41 @@
 """Testa as regras do banco entrando como cada conta, pela API REST.
 
-Uso, a partir da raiz do repositório:
-    SENHA_PLACA=... EMAIL_ADMIN=... SENHA_ADMIN=... python3 firebase/testar_regras.py dashboard/config.js
+Por padrão roda SÓ no emulador local, que carrega as mesmas regras de
+firebase/database.rules.json, e nada chega ao banco real. Uso, a partir da raiz:
+    npx firebase-tools emulators:start --only auth,database     # num terminal, e deixe aberto
+    python3 firebase/testar_regras.py                             # noutro
 
-As senhas vêm do ambiente e nunca ficam no código. Os testes gravam na torre-a;
-depois, apague os dados de teste pelo console ou com
-    npx firebase-tools database:remove /devices
+Para conferir as regras já publicadas, --producao roda contra o banco real com as
+senhas do ambiente. O teste grava na torre-a de verdade e muda o limite dela para 30:
+    SENHA_PLACA=... EMAIL_ADMIN=... SENHA_ADMIN=... python3 firebase/testar_regras.py --producao
 """
-import json, os, re, sys, urllib.request, urllib.error
+import json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
-cfg = open(sys.argv[1]).read()
-KEY = re.search(r'"apiKey":\s*"([^"]+)"', cfg).group(1)
-DB = re.search(r'"databaseURL":\s*"([^"]+)"', cfg).group(1).rstrip("/")
+import emulador
+
+PRODUCAO = "--producao" in sys.argv
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def campo(texto, nome):
+    # aceita o JSON da CLI e o trecho do console, que vem sem aspas nas chaves
+    return re.search(r"""["']?%s["']?\s*:\s*["']([^"']+)["']""" % nome, texto).group(1)
+
+
+if PRODUCAO:
+    cfg = open(os.path.join(RAIZ, "dashboard", "config.js")).read()
+    CHAVE, AUTH, NS = campo(cfg, "apiKey"), "https://identitytoolkit.googleapis.com/v1", None
+    BANCO = campo(cfg, "databaseURL").rstrip("/")
+    CONTA_PLACA = ("torre-a@condominio-exemplo.com", os.environ["SENHA_PLACA"])
+    CONTA_ADMIN = (os.environ["EMAIL_ADMIN"], os.environ["SENHA_ADMIN"])
+    print("ATENÇÃO: testando no banco REAL. O teste grava na torre-a e muda o limite dela para 30.\n")
+else:
+    emulador.main()  # cria as contas e o /acesso no emulador, ou sai avisando que ele não está de pé
+    CHAVE, AUTH, BANCO, NS = "local", emulador.AUTH, emulador.BANCO, emulador.NS
+    CONTA_PLACA = ("torre-a@condominio-exemplo.com", emulador.SENHA)
+    CONTA_ADMIN = ("admin@local.test", emulador.SENHA)
+    print()
+
 
 def req(metodo, url, corpo=None):
     dados = json.dumps(corpo).encode() if corpo is not None else None
@@ -22,25 +46,29 @@ def req(metodo, url, corpo=None):
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()[:80]
 
+
 def login(email, senha):
-    s, d = req("POST", f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={KEY}",
+    s, d = req("POST", f"{AUTH}/accounts:signInWithPassword?key={CHAVE}",
                {"email": email, "password": senha, "returnSecureToken": True})
     assert s == 200, f"login de {email} falhou: {s} {d}"
     return d["idToken"]
 
-placa = login("torre-a@condominio-exemplo.com", os.environ["SENHA_PLACA"])
-admin = login(os.environ["EMAIL_ADMIN"], os.environ["SENHA_ADMIN"])
+
+placa = login(*CONTA_PLACA)
+admin = login(*CONTA_ADMIN)
 T = {".sv": "timestamp"}
 falhas = 0
 
+
 def caso(nome, esperado, metodo, caminho, token=None, corpo=None):
     global falhas
-    url = f"{DB}/{caminho}.json" + (f"?auth={token}" if token else "")
-    s, d = req(metodo, url, corpo)
+    consulta = urllib.parse.urlencode({k: v for k, v in (("ns", NS), ("auth", token)) if v})
+    s, d = req(metodo, f"{BANCO}/{caminho}.json" + (f"?{consulta}" if consulta else ""), corpo)
     ok = (s == 200) == esperado
     falhas += not ok
     print(f"{'ok  ' if ok else 'FALHA'} {'permite' if esperado else 'nega   '} {nome} (HTTP {s})")
     return d
+
 
 caso("sem login, ler devices", False, "GET", "devices")
 caso("sem login, ler acesso", False, "GET", "acesso")
@@ -79,4 +107,9 @@ caso("placa A confirma o mesmo comando de novo", False, "PATCH", f"devices/torre
 caso("admin muda o limite para 30", True, "PUT", "devices/torre-a/config", admin,
      {"limite": 30, "atualizadoEm": T, "origem": "dashboard"})
 print("\nfalhas:", falhas)
+if PRODUCAO:
+    # latest e status a placa regrava no próximo ciclo; o limite fica em 30 até alguém mudar
+    print("Para apagar o que o teste deixou na torre-a real (nunca /devices inteiro, que é o histórico das placas):")
+    print(f"  npx firebase-tools database:remove /devices/torre-a/history/{h['name']}")
+    print(f"  npx firebase-tools database:remove /devices/torre-a/commands/{c['name']}")
 sys.exit(1 if falhas else 0)
