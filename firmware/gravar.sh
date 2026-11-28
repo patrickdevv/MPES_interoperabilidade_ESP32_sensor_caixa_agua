@@ -12,7 +12,7 @@ cd "$(dirname "$0")/src"
 # placa pode acabar gravada com o config.py da outra torre
 PORTA="${1:-}"
 [ -n "$PORTA" ] || { echo "Informe a porta: firmware/gravar.sh /dev/cu.usbserial-XXXX (lista: mpremote connect list)"; exit 1; }
-MODULOS=(app apds9960 vibracao_som firebase)
+MODULOS=(app apds9960 vibracao_som firebase diagnostico)
 
 [ -f config.py ] || { echo "Falta firmware/src/config.py (copie de config.example.py)"; exit 1; }
 mkdir -p ../build
@@ -20,7 +20,7 @@ for m in "${MODULOS[@]}"; do mpy-cross -o "../build/$m.mpy" "$m.py"; done
 
 # remove versões .py antigas desses módulos na placa (o import poderia preferir o fonte)
 mpremote connect "$PORTA" exec "import os
-for f in ('app.py', 'apds9960.py', 'vibracao_som.py', 'firebase.py'):
+for f in ('app.py', 'apds9960.py', 'vibracao_som.py', 'firebase.py', 'diagnostico.py'):
     try:
         os.remove(f)
     except OSError:

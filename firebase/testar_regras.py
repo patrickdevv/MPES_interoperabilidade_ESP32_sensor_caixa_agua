@@ -91,6 +91,15 @@ caso("placa A muda o limite para 5 (fora da faixa)", False, "PUT", "devices/torr
      {"limite": 5, "atualizadoEm": T, "origem": "placa"})
 caso("placa A muda o limite para 35", True, "PUT", "devices/torre-a/config", placa,
      {"limite": 35, "atualizadoEm": T, "origem": "placa"})
+caso("placa A grava o estado e o diagnóstico num PATCH só", True, "PATCH", "devices/torre-a", placa,
+     {"latest": {"nivel": 70, "limite": 30, "estado": "normal"}, "status": {"online": True, "vistoPorUltimo": T},
+      "diag": {"boot": 1, "uptime": 10, "causa": "pwron"},
+      "boots/00001": {"ts": T, "boot": 1, "causa": "pwron"},
+      "logs/00001-00001": {"ts": T, "k": "boot", "b": 1, "u": 0}})
+caso("placa A grava o diagnóstico da torre B", False, "PUT", "devices/torre-b/diag", placa,
+     {"boot": 1, "uptime": 10})
+caso("placa A grava log sem tipo", False, "PUT", "devices/torre-a/logs/00001-00002", placa, {"ts": T})
+caso("admin grava o diagnóstico", False, "PUT", "devices/torre-a/diag", admin, {"boot": 1, "uptime": 1})
 caso("admin lê todas as torres", True, "GET", "devices", admin)
 c = caso("admin cria comando pendente", True, "POST", "devices/torre-a/commands", admin,
          {"tipo": "mensagem", "valor": "Teste", "criadoEm": T, "estado": "pendente"})

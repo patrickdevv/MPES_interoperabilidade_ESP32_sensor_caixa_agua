@@ -4,6 +4,28 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+Diagnóstico das placas, para descobrir por que elas ficam offline (energia, Wi-Fi, memória, flash ou travamento). Firmware 1.1.0.
+
+### Adicionado
+- `firmware/src/diagnostico.py`: o rastro na RTC (a fase da rede, o uptime, a memória, o sinal e o motivo de um reinício pedido, reescrito a cada segundo), o log na flash (`diag.log` e `diag.1.log`, uma linha JSON por evento e uma amostra por minuto, até 2 × 16 KB, e para de gravar com menos de 48 KB livres) e a causa de cada reinício (`machine.reset_cause()` mais o rastro, com a suspeita e quanto tempo a placa ficou fora).
+- No Firebase, no mesmo PATCH do estado (nenhuma conexão TLS a mais): `devices/{torre}/diag` a cada 15 s, `boots/{n}` e `logs/{boot-seq}`, com as regras e 4 casos novos no `testar_regras.py` (25 no total).
+- Eventos: Wi-Fi (tentando, conectou, caiu com o motivo do ESP-IDF), nuvem (caiu, voltou), requisição que falhou (por classe, com a memória na hora), requisição lenta, rede presa (requisição há mais de 20 s), laço parado (mais de 1,5 s), exceção e reinício.
+- `firebase.py`: cada requisição é medida (`rastro`), a fase de DNS aparece no rastro, e o erro traz o corpo da resposta ("Permission denied", "Auth token is expired").
+- Tela Diag no OLED (a sétima): boot e causa, uptime, quedas do Wi-Fi, memória, flash, falhas e a fase da rede.
+- Dashboard: aba Diagnóstico com as pistas, os indicadores, o gráfico das amostras, os reinícios, o log da placa e o JSON para baixar. As regras das pistas ficam em `dashboard/regras.js`, com teste.
+- No computador: `firmware/monitorar_serial.py` (a serial com hora, marcando brownout, pânico e o motivo do reset da ROM), `firmware/baixar_log.sh` (copia o log da flash pelo USB) e `firebase/baixar_diagnostico.py` (baixa do Firebase ou lê o `diag.log`, salva JSON e CSV e resume).
+- O simulador manda um diagnóstico inventado, para testar a aba no emulador.
+
+### Alterado
+- Uma exceção no laço principal ou na thread de rede não deixa mais a placa parada: fica registrada (`erro.log`, log e boot seguinte) e a placa reinicia. A thread de rede morta reinicia a placa depois de 5 min ligada.
+- O `main.py` pega um erro ao iniciar o app (por exemplo um sensor que não responde no I2C), grava no `erro.log` e reinicia em 10 s, em vez de ficar parado no REPL.
+- Os reinícios pedidos pela placa (nuvem parada 2,5 min) deixam o motivo e o último erro no rastro.
+
+### Limitações conhecidas
+- O ESP32 informa a falta de energia e o brownout do mesmo jeito (`pwron`). O `foraS` e o `monitorar_serial.py` ajudam a separar os dois.
+- O diagnóstico ocupa perto de 10 KB de RAM. O `idfBloco` mostra se a memória para o TLS piorou.
+- A aba Diagnóstico e o teste do sistema web (`node --test`) ainda não rodaram num navegador e no Node, nem o firmware 1.1.0 nas placas.
+
 ## [1.0.0] - 2026-11-28
 
 Sprint 4, comandos, alarmes e fechamento.

@@ -5,3 +5,4 @@ dashboard/config.js
 .firebase/
 firmware/build/
 *-debug.log
+logs/

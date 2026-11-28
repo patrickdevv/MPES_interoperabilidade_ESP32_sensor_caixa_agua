@@ -190,6 +190,7 @@
       <nav class="abas" aria-label="Seções do sistema">
         <a href="#/painel" id="abaPainel"><svg class="ic aba-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="9" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.5"/></svg><span>Painel</span></a>
         <a href="#/dados" id="abaDados"><svg class="ic aba-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5v17h17"/><path d="m7.5 15 4-4.5 3 3 5-6"/></svg><span>Dados</span></a>
+        <a href="#/diagnostico" id="abaDiag"><svg class="ic aba-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg><span>Diagnóstico</span></a>
       </nav>
       <span class="condominio">Condomínio Exemplo</span>
       <div class="dir">
@@ -261,6 +262,35 @@
         <div class="tabela-caixa"><table><thead><tr><th>Horário</th><th>Torre</th><th>Nível</th><th>Temperatura</th><th>Umidade</th><th>Estado</th></tr></thead><tbody id="tabela"></tbody></table></div>
       </section>
       <section class="cartao eventos" aria-label="Eventos"><h2>Eventos</h2><ol class="lista-eventos" id="eventos"></ol></section>
+    </div>
+  </main>
+  <main class="pagina" id="vistaDiag" hidden>
+    <div class="cabeca-app">
+      <div><h1>Diagnóstico das placas</h1><p>Por que uma placa fica offline: energia, Wi-Fi, memória, flash ou travamento.</p></div>
+      <button class="btn escuro pequeno" id="baixarDiag">Baixar JSON</button>
+    </div>
+    <div class="cartao filtros">
+      <div class="filtro-torres" id="diagTorres" role="group" aria-label="Torre"></div>
+    </div>
+    <section class="cartao diag-pistas" id="diagPistas" aria-label="Pistas" aria-live="polite"></section>
+    <div class="resumo diag-kpis" id="diagKpis"></div>
+    <section class="cartao grafico-cartao" aria-label="Gráfico do diagnóstico">
+      <div class="grafico-topo"><h2 id="diagTitulo">Diagnóstico</h2>
+        <div class="seg diag-metricas" role="group" aria-label="Métrica">
+          <button data-diag-metrica="idfBloco" aria-pressed="true">Memória</button>
+          <button data-diag-metrica="rssi" aria-pressed="false">Sinal</button>
+          <button data-diag-metrica="latMax" aria-pressed="false">Latência</button>
+          <button data-diag-metrica="lacoMax" aria-pressed="false">Laço</button>
+          <button data-diag-metrica="heapLivre" aria-pressed="false">Heap</button>
+        </div></div>
+      <div class="grafico-caixa"><svg id="diagGrafico" role="img" aria-label="Amostras do diagnóstico"></svg><div class="dica" id="diagDica" hidden></div></div>
+    </section>
+    <div class="dados-grade">
+      <section class="cartao leituras" aria-label="Reinícios">
+        <h2>Reinícios</h2>
+        <div class="tabela-caixa"><table><thead><tr><th>Início</th><th>Boot</th><th>Causa</th><th>Ficou fora</th><th>Antes de cair</th><th>Suspeita</th></tr></thead><tbody id="diagBoots"></tbody></table></div>
+      </section>
+      <section class="cartao eventos" aria-label="Log da placa"><h2>Log da placa</h2><ol class="lista-eventos" id="diagLogs"></ol></section>
     </div>
   </main>
   <div class="toast" id="toast" role="status" hidden></div>
