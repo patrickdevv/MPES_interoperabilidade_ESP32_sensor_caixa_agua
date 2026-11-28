@@ -2,16 +2,25 @@
 // O visual dos cartões é o do dashboard do servidor local; os dados vêm do Realtime Database.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, connectAuthEmulator,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getDatabase, ref, onValue, query, orderByChild, startAt, limitToLast, push, serverTimestamp,
+  getDatabase, ref, onValue, query, orderByChild, startAt, limitToLast, push, serverTimestamp, connectDatabaseEmulator,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig } from "./config.js";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+
+// Aberto no próprio computador (localhost), o dashboard usa só o emulador do Firebase, com dados
+// simulados (firebase/emulador.py). O endereço publicado nunca é localhost, então só vê o banco real.
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+if (LOCAL) {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectDatabaseEmulator(db, "127.0.0.1", 9000);
+  document.getElementById("seloLocal").hidden = false;
+}
 
 const OFFLINE_MS = 15000; // três envios de 5 s perdidos
 const PERIODOS = { "15min": 15 * 60e3, "1h": 60 * 60e3, "24h": 24 * 60 * 60e3 };
@@ -48,9 +57,12 @@ $("formLogin").addEventListener("submit", async (e) => {
   try {
     await signInWithEmailAndPassword(auth, $("email").value.trim(), $("senha").value);
   } catch (erro) {
-    $("erroLogin").textContent = erro.code === "auth/too-many-requests"
-      ? "Muitas tentativas. Espere um pouco e tente de novo."
-      : "E-mail ou senha incorretos.";
+    $("erroLogin").textContent = {
+      "auth/too-many-requests": "Muitas tentativas. Espere um pouco e tente de novo.",
+      "auth/network-request-failed": "Sem conexão com a internet. Confira a rede e tente de novo.",
+      "auth/user-disabled": "Esta conta foi desativada.",
+      "auth/invalid-email": "Esse e-mail não parece válido.",
+    }[erro.code] || "E-mail ou senha incorretos.";
   }
 });
 
@@ -83,12 +95,18 @@ function encerrar() {
   if (pararAcesso) pararAcesso();
   pararAcesso = null;
   for (const [t, c] of caixas) removerTorre(t, c);
+  for (const id of ["eventos", "comandos", "cmdTorre", "legenda", "avisoCmd", "gNivel", "gTemp", "gUmid"]) $(id).innerHTML = "";
+  $("eventos").innerHTML = '<li class="vazio">Nenhum evento registrado.</li>';
+  $("nenhuma").textContent = "Aguardando a primeira leitura de alguma placa…";
+  $("cmdMensagem").value = "";
+  $("cmdLimite").value = "";
+  atualizarStatus();
 }
 
 function assinarTorre(t) {
   const c = criarCartao(t);
   const base = `devices/${t}`;
-  c.parar.push(onValue(ref(db, `${base}/latest`), (s) => { c.latest = s.val(); aplicarLeitura(c, true); atualizarStatus(); }));
+  c.parar.push(onValue(ref(db, `${base}/latest`), (s) => { c.latest = s.val(); aplicarLeitura(c, true); atualizarStatus(); atualizarBotaoBomba(); }));
   c.parar.push(onValue(ref(db, `${base}/status`), (s) => { c.status = s.val(); atualizarStatus(); }));
   c.parar.push(onValue(ref(db, `${base}/config`), (s) => { c.config = s.val(); aplicarLeitura(c, false); }));
   c.parar.push(onValue(query(ref(db, `${base}/events`), orderByChild("ts"), limitToLast(30)), (s) => {
@@ -159,7 +177,7 @@ function criarCartao(t) {
       `animation-duration:${3 + Math.random() * 4}s;animation-delay:${-Math.random() * 6}s`;
     bolhas.appendChild(b);
   }
-  const c = { id: t, el, cor, latest: null, status: null, config: null, historico: [], eventos: [], comandos: [], estado: "normal", parar: [] };
+  const c = { id: t, el, cor, latest: null, status: null, config: null, historico: [], eventos: [], comandos: [], estado: null, parar: [] };
   caixas.set(t, c);
   const lista = $("caixas");
   const depois = [...lista.querySelectorAll(".caixa")].find((x) => x.dataset.id > t);
@@ -236,7 +254,7 @@ function aplicarLeitura(c, animar) {
   } else {
     sit.textContent = "Normal"; sit.className = "situacao ok"; rot.textContent = "nível da água";
   }
-  if (estado !== "normal" && estado !== c.estado && animar) {
+  if (estado !== "normal" && c.estado !== null && estado !== c.estado && animar && online(c)) {
     const tq = el.querySelector(".tanque");
     tq.classList.remove("tremer"); void tq.offsetWidth; tq.classList.add("tremer");
     if (estado === "critico") bipes();
@@ -361,8 +379,9 @@ $("csv").addEventListener("click", () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `historico-${c.id}-${periodo}.csv`;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 });
 
 // ------------------------------------------------------------ eventos
@@ -410,15 +429,17 @@ $("cmdTorre").addEventListener("change", desenharComandos);
 
 async function enviarComando(tipo, valor) {
   const t = $("cmdTorre").value;
-  if (!t) return;
+  if (!t) return false;
   $("avisoCmd").textContent = "Enviando…";
   try {
     await push(ref(db, `devices/${t}/commands`), {
       tipo, valor, criadoEm: serverTimestamp(), criadoPor: auth.currentUser.email, estado: "pendente",
     });
     $("avisoCmd").textContent = `Comando enviado para ${t}. Aguardando a placa confirmar.`;
+    return true;
   } catch {
     $("avisoCmd").textContent = "O banco recusou o comando. Confira o valor e se a sua conta é de administradora.";
+    return false;
   }
 }
 
@@ -434,16 +455,21 @@ $("fMensagem").addEventListener("submit", (e) => {
   if (m) { enviarComando("mensagem", m); $("cmdMensagem").value = ""; }
 });
 $("cmdReconhecer").addEventListener("click", () => enviarComando("reconhecer", true));
+function atualizarBotaoBomba() {
+  const c = caixas.get($("cmdTorre").value), b = $("cmdBomba");
+  const ligada = !!c?.latest?.bombaLigada;
+  b.disabled = !c;
+  b.dataset.ligar = String(!ligada);
+  b.textContent = ligada ? "Desligar bomba" : "Ligar bomba";
+}
 $("cmdBomba").addEventListener("click", (e) => {
-  const ligar = e.currentTarget.dataset.ligar === "true";
-  enviarComando("bomba", ligar);
-  e.currentTarget.dataset.ligar = String(!ligar);
-  e.currentTarget.textContent = ligar ? "Desligar bomba" : "Ligar bomba";
+  enviarComando("bomba", e.currentTarget.dataset.ligar === "true");
 });
 
 const NOMES = { limite: "limite", mensagem: "mensagem", reconhecer: "reconhecer alarme", bomba: "bomba" };
 
 function desenharComandos() {
+  atualizarBotaoBomba();
   const c = caixas.get($("cmdTorre").value);
   const ul = $("comandos");
   ul.innerHTML = "";
@@ -466,4 +492,6 @@ function desenharComandos() {
 }
 
 setInterval(() => { atualizarStatus(); desenharGraficos(); }, 1000);
+// reassinar o histórico a cada 5 min evita acumular o dia inteiro com a página aberta no filtro de 15 min
+setInterval(() => { for (const c of caixas.values()) assinarHistorico(c); }, 5 * 60e3);
 window.addEventListener("resize", desenharGraficos);

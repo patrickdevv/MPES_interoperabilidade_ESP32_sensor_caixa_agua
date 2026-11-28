@@ -355,6 +355,7 @@
   ul.eventos .sev-ok .ic { background: var(--ok); }
   ul.eventos .sev-info .ic { background: #4fc3f7; }
   ul.eventos .rec { color: var(--ok); font-size: 12px; }
+  .pill.local { border-color: #a78bfa; color: #ddd6fe; }
   .med .l { white-space: normal; overflow: visible; line-height: 1.25; }
 </style>
 </head>
@@ -387,6 +388,7 @@
     <span class="pill" id="pCrit" hidden><span class="ponto"></span><span>0 críticas</span></span>
     <span class="pill alrt" id="pAlrt" hidden><span class="ponto"></span><span>0 em alerta</span></span>
     <button class="som" id="som" aria-pressed="false" title="Toca 3 bipes no navegador quando uma caixa ficar crítica">🔈 Som do alarme</button>
+    <span class="pill local" id="seloLocal" hidden title="Banco do emulador, neste computador. Nada daqui chega ao banco real.">Local · dados simulados</span>
     <span class="conta"><span id="usuario"></span><button class="btn" id="sair">Sair</button></span>
   </div>
 </header>
