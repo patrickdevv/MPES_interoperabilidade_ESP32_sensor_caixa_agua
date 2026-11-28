@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Sensor de Nível de Caixa d'Água
-  version: 2.0.0
+  version: 2.4.0
   description: |
     A placa BlackBoard Wisdom envia leituras do nível (potenciômetro deslizante) e o
     servidor as distribui em tempo real para o dashboard via Server-Sent Events.
@@ -22,6 +22,20 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Leitura' }
+        '403':
+          description: |
+            Placa não cadastrada em servidor/placas.json para este dispositivo_id
+            (placa_id/MAC diferente do cadastrado).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+        '409':
+          description: |
+            Outra placa (outro IP) já está usando este dispositivo_id e está online.
+            A leitura é recusada e o dashboard recebe um evento `conflito`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
         '422':
           description: Leitura inválida
           content:
@@ -44,7 +58,8 @@ paths:
     get:
       summary: Fluxo em tempo real (text/event-stream)
       description: |
-        Eventos `leitura` (dados = Leitura) e `alerta` (dados = Evento).
+        Eventos `leitura` (dados = Leitura), `alerta` (dados = Evento) e `conflito`
+        (dados = Conflito, quando duas placas usam o mesmo dispositivo_id).
         Um comentário `: ping` é enviado a cada 10 s para manter a conexão.
       responses:
         '200':
@@ -67,8 +82,36 @@ components:
         dispositivo_id: { type: string, maxLength: 40, example: caixa-01 }
         nivel_pct: { type: integer, minimum: 0, maximum: 100, description: Nível contínuo lido no slider }
         faixa_pct: { type: integer, enum: [25, 50, 75, 100], description: Faixa mostrada no bar graph }
-        critico: { type: boolean, description: Verdadeiro quando faixa_pct = 25 }
+        critico: { type: boolean, description: Verdadeiro quando faixa_pct = 25 (0-25%). Faixa 50 (26-50%) = alerta. }
         seq: { type: integer, description: Contador de envios desde o boot }
+        placa_id:
+          type: string
+          pattern: '^[0-9a-f]{2}(:[0-9a-f]{2}){5}$'
+          description: MAC do Wi-Fi da placa; precisa estar cadastrado para o dispositivo_id
+          example: '78:21:84:33:8b:40'
+        temperatura_c:
+          type: number
+          nullable: true
+          minimum: -40
+          maximum: 125
+          description: Temperatura ambiente (°C) do sensor HTU21D da placa; null se indisponível
+          example: 26.7
+        luminosidade_pct:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: |
+            Luminosidade relativa (%), escala logarítmica do canal "clear" do APDS-9960:
+            round(log10(1 + luz_bruta) / log10(65536) * 100). Não é lux calibrado.
+          example: 81
+        luz_bruta:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 65535
+          description: Contagem bruta do canal "clear" do APDS-9960 (ganho 4x, integração ~200 ms)
+          example: 8257
     Leitura:
       allOf:
         - $ref: '#/components/schemas/LeituraEntrada'
@@ -81,7 +124,13 @@ components:
       properties:
         id: { type: integer }
         dispositivo_id: { type: string }
-        tipo: { type: string, enum: [critico_inicio, critico_fim] }
+        tipo:
+          type: string
+          enum: [critico_inicio, alerta_inicio, normalizado, critico_fim]
+          description: |
+            Mudança de estado da caixa: critico_inicio (entrou em 0-25%), alerta_inicio
+            (entrou em 26-50%), normalizado (voltou para acima de 50%).
+            critico_fim aparece apenas em registros antigos.
         nivel_pct: { type: integer }
         ocorrido_em: { type: string, format: date-time }
     Estado:
@@ -96,6 +145,10 @@ components:
             properties:
               dispositivo_id: { type: string }
               atual: { $ref: '#/components/schemas/Leitura' }
+              conflito:
+                allOf: [{ $ref: '#/components/schemas/Conflito' }]
+                nullable: true
+                description: Presente se outra placa tentou usar este nome nos últimos 30 s
               historico:
                 type: array
                 items:
@@ -106,6 +159,13 @@ components:
         eventos:
           type: array
           items: { $ref: '#/components/schemas/Evento' }
+    Conflito:
+      type: object
+      properties:
+        dispositivo_id: { type: string }
+        origem: { type: string, description: IP da placa cuja leitura foi recusada }
+        dono: { type: string, description: IP da placa que está usando o nome }
+        em: { type: string, format: date-time }
     Erro:
       type: object
       properties:

@@ -3,3 +3,4 @@ servidor/dados.db
 __pycache__/
 .DS_Store
 servidor/dados.db-*
+servidor/dados.backup-*.db

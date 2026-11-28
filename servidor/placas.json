@@ -1,0 +1,7 @@
+{
+  "_comentario": "Placas autorizadas a enviar leituras. Só são aceitas leituras cujo placa_id (MAC do Wi-Fi) corresponda ao dispositivo_id. 'ip_provisorio' aceita, só por esse IP, uma placa que ainda roda o firmware antigo (sem placa_id) — remova assim que ela for atualizada.",
+  "placas": [
+    { "dispositivo_id": "caixa-01", "mac": "78:21:84:33:8b:40" },
+    { "dispositivo_id": "caixa-02", "mac": "0c:dc:7e:e8:23:b4", "ip_provisorio": "172.26.66.78" }
+  ]
+}

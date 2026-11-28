@@ -12,6 +12,7 @@ Uso:
 import argparse
 import json
 import queue
+import re
 import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
@@ -23,10 +24,19 @@ BASE = Path(__file__).resolve().parent
 DB_PATH = BASE / "dados.db"
 DASHBOARD = BASE / "dashboard.html"
 CONTRATO = BASE.parent / "contrato" / "openapi.yaml"
+PLACAS = BASE / "placas.json"   # cadastro de placas autorizadas (MAC -> dispositivo_id)
+MAC_RE = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
 FAIXAS = (25, 50, 75, 100)
+
+ONLINE_S = 15  # sem leituras por mais que isso, a caixa é considerada offline
 
 _lock = threading.Lock()
 _assinantes = set()  # filas dos clientes SSE conectados
+# Proteção contra nome duplicado: cada dispositivo_id pertence à placa (IP de origem) que o
+# está usando. Enquanto ela estiver online, leituras de outra placa com o mesmo nome são
+# recusadas (409) e o conflito é avisado no dashboard.
+_donos = {}      # dispositivo_id -> (origem, datetime da última leitura aceita)
+_conflitos = {}  # dispositivo_id -> {"dispositivo_id", "origem", "dono", "em"}
 
 
 def agora():
@@ -62,6 +72,11 @@ def iniciar_banco():
             );
             """
         )
+        colunas = [r[1] for r in con.execute("PRAGMA table_info(leitura)")]
+        for nome, tipo in (("origem", "TEXT"), ("temperatura_c", "REAL"),
+                           ("luminosidade_pct", "INTEGER"), ("luz_bruta", "INTEGER")):
+            if nome not in colunas:
+                con.execute("ALTER TABLE leitura ADD COLUMN %s %s" % (nome, tipo))
 
 
 def leitura_json(row):
@@ -89,7 +104,53 @@ def validar(d):
     seq = d.get("seq")
     if seq is not None and (not isinstance(seq, int) or isinstance(seq, bool)):
         raise ErroValidacao("seq deve ser inteiro")
-    return disp, nivel, faixa, faixa == 25, seq
+    amb = {}
+    for campo, minimo, maximo, inteiro in (("temperatura_c", -40, 125, False),
+                                           ("luminosidade_pct", 0, 100, True),
+                                           ("luz_bruta", 0, 65535, True)):
+        v = d.get(campo)
+        if v is None:
+            amb[campo] = None
+            continue
+        ok_tipo = isinstance(v, int) if inteiro else isinstance(v, (int, float))
+        if isinstance(v, bool) or not ok_tipo or not minimo <= v <= maximo:
+            raise ErroValidacao("%s deve ser %s entre %s e %s" % (
+                campo, "inteiro" if inteiro else "número", minimo, maximo))
+        amb[campo] = v
+    placa = d.get("placa_id")
+    if placa is not None:
+        placa = str(placa).strip().lower()
+        if not MAC_RE.match(placa):
+            raise ErroValidacao("placa_id deve ser um MAC no formato aa:bb:cc:dd:ee:ff")
+    return disp, nivel, faixa, faixa == 25, seq, placa, amb
+
+
+class ErroNaoAutorizado(Exception):
+    pass
+
+
+_recusas_logadas = set()
+
+
+def autorizar(disp, placa, ip):
+    """Só aceita placas cadastradas em placas.json (lido a cada envio: dá para editar sem reiniciar).
+    Sem o arquivo, qualquer placa é aceita."""
+    try:
+        cadastro = json.loads(PLACAS.read_text(encoding="utf-8"))["placas"]
+    except FileNotFoundError:
+        return
+    for p in cadastro:
+        if p["dispositivo_id"] != disp:
+            continue
+        if placa and placa == p["mac"].lower():
+            return
+        if not placa and p.get("ip_provisorio") == ip:
+            return
+    chave = (disp, placa or ip)
+    if chave not in _recusas_logadas:
+        _recusas_logadas.add(chave)
+        print("RECUSADA: placa %s (IP %s) não está cadastrada como %s" % (placa or "sem placa_id", ip, disp))
+    raise ErroNaoAutorizado("placa não cadastrada para '%s'" % disp)
 
 
 def publicar(tipo, dados):
@@ -102,22 +163,63 @@ def publicar(tipo, dados):
                 pass
 
 
-def registrar(d):
-    disp, nivel, faixa, critico, seq = validar(d)
+class ErroConflito(Exception):
+    pass
+
+
+def verificar_dono(disp, origem):
+    """Garante que só uma placa por vez use o mesmo dispositivo_id."""
+    agora_dt = datetime.now(timezone.utc)
+    with _lock:
+        dono = _donos.get(disp)
+        if dono and dono[0] != origem and (agora_dt - dono[1]).total_seconds() < ONLINE_S:
+            conflito = {"dispositivo_id": disp, "origem": origem, "dono": dono[0], "em": agora()}
+            novo = disp not in _conflitos
+            _conflitos[disp] = conflito
+        else:
+            _donos[disp] = (origem, agora_dt)
+            return
+    if novo:
+        print("CONFLITO: %s já é usado por %s; leitura de %s recusada" % (disp, conflito["dono"], origem))
+    publicar("conflito", conflito)
+    raise ErroConflito("dispositivo_id '%s' já está em uso por outra placa (%s)" % (disp, conflito["dono"]))
+
+
+def conflitos_recentes():
+    limite = datetime.now(timezone.utc) - timedelta(seconds=ONLINE_S * 2)
+    with _lock:
+        return {k: v for k, v in _conflitos.items() if datetime.fromisoformat(v["em"]) >= limite}
+
+
+def estado_da_faixa(faixa):
+    """25% (0-25) = crítico · 50% (26-50) = alerta · 75/100% = normal."""
+    return "critico" if faixa == 25 else "alerta" if faixa == 50 else "normal"
+
+
+TIPO_EVENTO = {"critico": "critico_inicio", "alerta": "alerta_inicio", "normal": "normalizado"}
+
+
+def registrar(d, ip=None):
+    disp, nivel, faixa, critico, seq, placa, amb = validar(d)
+    autorizar(disp, placa, ip)
+    origem = placa or ip
+    verificar_dono(disp, origem)
     with _lock, conectar() as con:
         ant = con.execute(
-            "SELECT critico FROM leitura WHERE dispositivo_id = ? ORDER BY id DESC LIMIT 1", (disp,)
+            "SELECT faixa_pct FROM leitura WHERE dispositivo_id = ? ORDER BY id DESC LIMIT 1", (disp,)
         ).fetchone()
         cur = con.execute(
-            "INSERT INTO leitura (dispositivo_id, nivel_pct, faixa_pct, critico, seq, recebido_em)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (disp, nivel, faixa, int(critico), seq, agora()),
+            "INSERT INTO leitura (dispositivo_id, nivel_pct, faixa_pct, critico, seq, recebido_em, origem,"
+            " temperatura_c, luminosidade_pct, luz_bruta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (disp, nivel, faixa, int(critico), seq, agora(), origem,
+             amb["temperatura_c"], amb["luminosidade_pct"], amb["luz_bruta"]),
         )
         leitura = leitura_json(con.execute("SELECT * FROM leitura WHERE id = ?", (cur.lastrowid,)).fetchone())
         evento = None
-        era_critico = bool(ant["critico"]) if ant else False
-        if critico != era_critico:
-            tipo = "critico_inicio" if critico else "critico_fim"
+        estado_ant = estado_da_faixa(ant["faixa_pct"]) if ant else "normal"
+        estado_novo = estado_da_faixa(faixa)
+        if estado_novo != estado_ant:
+            tipo = TIPO_EVENTO[estado_novo]
             cur = con.execute(
                 "INSERT INTO evento (dispositivo_id, tipo, nivel_pct, ocorrido_em) VALUES (?, ?, ?, ?)",
                 (disp, tipo, nivel, leitura["recebido_em"]),
@@ -143,6 +245,7 @@ def estado(minutos):
             (desde,),
         ).fetchall()
         eventos = con.execute("SELECT * FROM evento ORDER BY id DESC LIMIT 30").fetchall()
+    conflitos = conflitos_recentes()
     por_disp = {}
     for r in hist:
         por_disp.setdefault(r["dispositivo_id"], []).append({"t": r["t"], "nivel_pct": r["nivel_pct"]})
@@ -150,7 +253,8 @@ def estado(minutos):
         "agora": agora(),
         "dispositivos": [
             {"dispositivo_id": a["dispositivo_id"], "atual": leitura_json(a),
-             "historico": por_disp.get(a["dispositivo_id"], [])}
+             "historico": por_disp.get(a["dispositivo_id"], []),
+             "conflito": conflitos.get(a["dispositivo_id"])}
             for a in atuais
         ],
         "eventos": [dict(r) for r in eventos],
@@ -209,7 +313,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             corpo = json.loads(self.rfile.read(n) or b"null")
-            self._enviar(201, registrar(corpo))
+            self._enviar(201, registrar(corpo, self.client_address[0]))
+        except ErroNaoAutorizado as e:
+            self._enviar(403, {"erro": str(e)})
+        except ErroConflito as e:
+            self._enviar(409, {"erro": str(e)})
         except (ValueError, ErroValidacao) as e:
             self._enviar(422, {"erro": str(e)})
 
