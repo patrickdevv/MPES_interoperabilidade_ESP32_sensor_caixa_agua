@@ -32,9 +32,7 @@ export function iniciar({ local, aoUsuario, aoMudar }) {
   const nivelDe = (c) => Math.max(0, Math.min(100, Math.round(Number(c.latest?.nivel) || 0)));
   function estadoDe(c) {
     const e = String(c.latest?.estado || "").toLowerCase(), n = nivelDe(c), lim = limiteDe(c);
-    if (e.startsWith("crit") || e === "alarme") return "critico";
-    if (e.startsWith("alert") || e === "atencao") return "alerta";
-    if (e === "normal") return "normal";
+    if (e === "critico" || e === "alerta" || e === "normal") return e;
     return n <= lim ? "critico" : n <= lim + 25 ? "alerta" : "normal";
   }
 

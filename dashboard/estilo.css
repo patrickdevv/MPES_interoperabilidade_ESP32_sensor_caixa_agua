@@ -114,7 +114,6 @@ input:focus { outline: none; border-color: var(--acao); box-shadow: 0 0 0 4px co
 .tema-btn .sol { display: none; }
 [data-tema="escuro"] .tema-btn .sol { display: block; }
 [data-tema="escuro"] .tema-btn .lua { display: none; }
-.tema-btn.no-escuro { background: transparent; border-color: #2B3F58; color: #D6E2F1; }
 
 /* ------------------------------------------------------------ a caixa d'água desenhada */
 .mar { animation: mar 3.4s linear infinite; }
