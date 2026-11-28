@@ -1,119 +1,114 @@
-# Sensor de Nível de Caixa d'Água (BlackBoard Wisdom)
+# Monitor das caixas d'água do condomínio (BlackBoard Wisdom + Firebase)
 
-Simulação de um sensor de nível de caixa d'água com a placa RoboCore BlackBoard Wisdom
-(ESP32, MicroPython). O potenciômetro deslizante faz o papel do nível da água, e um dashboard
-web mostra a caixa d'água animada em tempo real.
+Uma administradora de condomínios acompanha de longe o nível da caixa d'água de cada torre. Em cada caixa, uma RoboCore BlackBoard Wisdom (ESP32, MicroPython) mede o nível e o ambiente, avisa o zelador no local e grava tudo no Firebase. A administradora vê as torres em tempo real num dashboard web e manda comandos para a placa, que confirma cada um. As duas placas da dupla são a **torre-a** e a **torre-b**.
 
 ```
- [Placa ESP32] --HTTPS, conta da placa--> [Firebase: Authentication + Realtime Database] --tempo real--> [Dashboard]
+ placa (torre-a, torre-b) ──HTTPS, conta da placa──▶ Firebase (Authentication + Realtime Database)
+        ▲                                                         │ tempo real
+        └──────────── comandos (pendente → executado) ◀── dashboard web (login da administradora)
 ```
 
-## Rodando
+- Dashboard publicado: https://caixa-dagua-54c28.web.app
+- Especificação (ideação, funcionalidades, interfaces, arquitetura, dados, riscos): [`docs/especificacao.md`](docs/especificacao.md)
+- Tabela de testes: [`docs/testes.md`](docs/testes.md)
+- Versões: [`CHANGELOG.md`](CHANGELOG.md) e as releases do repositório
 
-Desde a v0.3.0, cada placa grava direto no Firebase (projeto `caixa-dagua-54c28`) com a conta
-dela, em `devices/{torre}/`. Basta a placa estar num Wi-Fi de 2,4 GHz com internet: ela não
-precisa de nenhum computador por perto. O formato dos dados e as regras de acesso estão na
-[especificação](docs/especificacao.md) e em [`firebase/`](firebase/README.md).
-
-| O que a placa grava | Quando |
-|---|---|
-| `latest` (nível, limite, estado, faixa, temperatura, umidade, luz) e `status` (online, horário do servidor, versão, sinal do Wi-Fi) | a cada 5 s e na hora em que o estado muda |
-| `history` (nível, temperatura, umidade, luz) | a cada 30 s |
-| `events` (`nivel_alerta`, `nivel_critico`, `normalizado`) | ao mudar de estado |
-
-A rede roda numa thread separada: sem internet, o LED, os bipes, o bar graph e o display
-continuam, e o Wi-Fi reconecta sozinho. O rodapé do display mostra `nuvem ok`, `sem nuvem`
-ou `sem wi-fi`.
-
-### Protótipo anterior: servidor local (até a v0.1.0)
-
-O servidor Python e o dashboard abaixo eram a arquitetura antes do Firebase e saem do
-repositório quando o dashboard do Firebase entrar (v0.4.0). O firmware atual não envia mais
-para eles.
-
-```bash
-python3 servidor/servidor.py      # dashboard em http://localhost:8091
-```
-
-### Várias caixas
-Cada placa é uma caixa d'água, identificada pelo `DISPOSITIVO_ID` do seu `config.py`
-(ex.: `caixa-01`, `caixa-02`). Para adicionar outra, grave o mesmo `main.py` em outra placa com um
-`config.py` de ID diferente; ela aparece no dashboard automaticamente na primeira leitura.
-Cada caixa tem seu próprio status online/offline e alerta crítico.
-
-### Dashboard
-- Um cartão por caixa d'água, com ondas e bolhas; o nível acompanha o slider com animação.
-- **Nível de alerta (26–50%)**: os mesmos efeitos do crítico, em amarelo (água amarela pulsando,
-  faixa "NÍVEL DE ALERTA — 50%", luz na tampa, halo, tremor ao entrar), sem som.
-- **Nível crítico (0–25%)**: água fica vermelha e pulsa, faixa "NÍVEL CRÍTICO" piscando, luz de
-  alerta na tampa, caixa treme ao entrar no crítico, halo e vinheta vermelhos, torneira gotejando,
-  bar graph virtual piscando, título da aba com ⚠. Botão "Som do alarme" toca 3 bipes no navegador.
-- **Ambiente** em cada cartão (entre o status e a caixa): temperatura do HTU21D da placa (°C; ícone
-  azul < 18 °C, verde < 28 °C, laranja < 35 °C, vermelho acima) e luminosidade do APDS-9960. A luz é
-  um % **relativo** em escala logarítmica do canal "clear" do sensor (não é lux calibrado):
-  < 35% escuro, < 60% pouca luz, < 85% iluminado, acima disso muito claro. A placa também envia o
-  valor bruto (`luz_bruta`) e lê os dois sensores a cada 2 s.
-- Contadores no topo (caixas, online, críticas), histórico dos últimos 10 minutos com uma linha
-  por caixa e log de alertas indicando qual caixa entrou/saiu do nível crítico.
+## Estrutura
 
 | Caminho | Conteúdo |
 |---|---|
-| `contrato/openapi.yaml` | Contrato da API (também em `/openapi.yaml`) |
-| `servidor/servidor.py` | Servidor HTTP + SSE, só biblioteca padrão do Python |
-| `servidor/dashboard.html` | Dashboard |
-| `firmware/src/main.py` | Firmware da placa |
-| `firmware/src/firebase.py` | Cliente do Firebase da placa (login, estado, histórico, eventos, comandos) |
-| `firmware/src/config.example.py` | Modelo do `config.py` (Wi-Fi, torre e conta da placa no Firebase) |
-| `firebase/` | Regras de acesso do banco e o teste delas |
+| `firmware/src/app.py` | Firmware da placa (o `main.py` só importa o `app`, que vai compilado) |
+| `firmware/src/apds9960.py`, `vibracao_som.py` | Drivers: luz, proximidade e gestos; vibração e ruído |
+| `firmware/src/firebase.py` | Cliente do Firebase da placa (login, estado, histórico, eventos, limite, comandos) |
+| `firmware/src/config.example.py` | Modelo do `config.py` (Wi-Fi, hotspot, torre e conta da placa) |
+| `firmware/gravar.sh` | Compila os módulos com `mpy-cross` e grava a placa |
+| `dashboard/` | Sistema web: capa, login, painel em tempo real, dados, gráficos e comandos |
+| `firebase/` | Regras de acesso do banco, teste das regras, simulador e emulador local |
+| `docs/` | Especificação e tabela de testes |
+| `servidor/`, `contrato/` | Protótipo anterior ao Firebase (servidor Python local); não é mais usado |
 
-| Nível (slider) | Bar graph | LED RGB | Buzzer |
-|---|---|---|---|
-| 0–25%   | 25% (1 LED)  | pisca vermelho 1x/s | 3 bipes ao entrar na faixa |
-| 26–50%  | 50% (2 LEDs) | pisca amarelo 1x/s (alerta) | — |
-| 51–75%  | 75% (3 LEDs) | apagado | — |
-| 76–100% | 100% (4 LEDs) | apagado | — |
+## Instalação
 
-Descendo, a faixa muda assim que o nível chega na divisa (25% já é crítico). Subindo, só muda
-2 pontos acima dela (o crítico termina em 27%), para o ruído do ADC não ficar ligando e
-desligando o alarme. O OLED mostra o % e "NIVEL CRITICO!" (0–25%) ou "NIVEL DE ALERTA" (26–50%).
+1. **MicroPython na placa** (uma vez): `esptool --port <porta> erase-flash` e `esptool --port <porta> --baud 460800 write-flash 0x1000 ESP32_GENERIC-v1.29.0.bin` (firmware oficial em micropython.org).
+2. **Ferramentas no computador**: `pip install mpremote "mpy-cross==1.29.*"` (o `mpy-cross` precisa ser da mesma versão do MicroPython da placa).
+3. **Firebase**: o projeto `caixa-dagua-54c28` já existe, com as regras de `firebase/database.rules.json` publicadas (ver [`firebase/README.md`](firebase/README.md)). Cada placa tem uma conta em Authentication, ligada à torre em `/acesso/placas`.
 
-## Buzzer
+## Configuração
 
-A BlackBoard Wisdom **não tem buzzer embutido**. Os bipes saem por PWM (2 kHz) no **D25**, que é o
-sinal do conector **SERVO** (GND / 5V / SIGNAL). Para ouvir, plugue um buzzer nesse conector:
-SIGNAL → buzzer (+) e GND → buzzer (−). Para trocar o pino, ajuste `PINO_BUZZER` em `main.py`.
+**Placa**: copie `firmware/src/config.example.py` para `firmware/src/config.py` (fica fora do Git) e preencha:
 
-## Gravando na placa
+| Campo | O que é |
+|---|---|
+| `WIFI_SSID`, `WIFI_SENHA` | Wi-Fi do local (2,4 GHz) |
+| `HOTSPOT_SSID`, `HOTSPOT_SENHA` | Contingência: hotspot do celular em 2,4 GHz (vazio = não usa) |
+| `DISPOSITIVO_ID` | A torre da conta da placa (`torre-a` ou `torre-b`); outra torre é recusada pelas regras |
+| `FIREBASE_API_KEY`, `FIREBASE_DB_URL` | Do app web do projeto (console, Configurações do projeto) |
+| `PLACA_EMAIL`, `PLACA_SENHA` | A conta da placa no Authentication |
 
-```bash
-mpremote mip install ssd1306          # só na primeira vez
-cp firmware/src/config.example.py firmware/src/config.py   # Wi-Fi, torre e conta da placa no Firebase
-cd firmware/src
-mpremote fs cp config.py :config.py + fs cp firebase.py :firebase.py + fs cp main.py :main.py + reset
-```
+Gravar: `firmware/gravar.sh /dev/cu.usbserial-XXXX` (a porta é obrigatória; `mpremote connect list` mostra as placas). No macOS, abrir a porta serial reinicia a placa.
 
-O `config.py` tem as senhas do Wi-Fi e da conta da placa e fica fora do Git. O
-`DISPOSITIVO_ID` precisa ser a torre da conta (`torre-a` ou `torre-b`), senão as regras
-recusam as gravações.
+**Dashboard**: copie `dashboard/config.example.js` para `dashboard/config.js` com a configuração do app web. Publicar: `npx firebase-tools deploy --only hosting`. Testar sem as placas: `python3 firebase/emulador.py` e `python3 firebase/simular_torre.py torre-a` (só no emulador local; ver o topo de cada arquivo).
 
-Porta serial no macOS: `/dev/cu.usbserial-*`. A saída serial registra cada mudança de faixa e
-o estado da nuvem.
+## Uso
+
+### Na placa (zelador)
+
+| Controle | Função |
+|---|---|
+| Slider | Nível da água (0 a 100%) |
+| Botão: clique | Próxima tela (Nível, Ambiente, Bomba, Limite, Conexão, Alarmes) |
+| Botão: segurar 1 s | Reconhece o alarme; na tela Limite, limite + 5; na tela Conexão, troca a rede |
+| Gestos | Direita/esquerda: próxima/anterior; cima: reconhece o alarme; na tela Limite, cima/baixo ajustam o limite |
+| Proximidade | Acende o display; ele apaga após 60 s sem ninguém e sem alarme pendente |
+| Bar graph | Nível, 25% por LED |
+| LED RGB | Apagado = normal; amarelo piscando = atenção (até limite + 25); vermelho piscando = alarme não reconhecido; vermelho fixo = reconhecido |
+| Buzzer (D25) | 3 bipes ao entrar no crítico (buzzer externo no conector SERVO) |
+| Relé (D33) | A "bomba", acionada pelo dashboard (módulo de relé no conector RELAY) |
+
+Alarmes: nível no limite ou abaixo (limite de 10 a 60%, padrão 25%), tampa aberta (luz acima de 90% por 3 s) e possível vazamento (umidade acima de 85%). Cada um vira evento no Firebase, e o reconhecimento também.
+
+**Rede**: na tela Conexão, segurar o botão alterna entre AUTO (Wi-Fi do local, e o hotspot se o local ficar 45 s sem internet), só o Wi-Fi do local ou só o hotspot. A escolha fica gravada na placa.
+
+### No dashboard (administradora)
+
+Login → Painel (torres em tempo real, online/offline, alerta ativo) e Dados (gráficos de nível, temperatura e umidade com filtro de 15 min, 1 h e 24 h, eventos e CSV). Comandos: limite, mensagem para o zelador, reconhecer alarme e bomba; cada um aparece como pendente até a placa confirmar como executado.
+
+### O que a placa grava (`devices/{torre}/`)
+
+| Caminho | Quando |
+|---|---|
+| `latest` (nível, limite, estado, faixa, temperatura, umidade, luz, proximidade, vibração, som, bomba, alarmes) e `status` (online, horário do servidor, versão, sinal) | a cada 5 s e ao mudar de estado (no máximo a cada 3 s) |
+| `history` (nível, temperatura, umidade, luz, som, vibração) | a cada 30 s |
+| `events` (nível, tampa, vazamento, vibração, ruído, bomba detectada; reconhecimento) | na hora |
+| `commands/{id}` | a placa muda `pendente` para `executado` (ou `vencido`, se tiver mais de 10 min) |
+| `config/limite` | quando o limite muda na placa ou pelo dashboard |
+
+## Limitações conhecidas
+
+- **Conexão**: cada requisição HTTPS abre uma conexão TLS nova, que precisa de ~33 KB livres; a placa fica perto desse limite e às vezes falha (`MBEDTLS_ERR_*_ALLOC_FAILED`) ou trava numa chamada de rede. Ela se recupera sozinha (nova tentativa em 2 s, reconexão do Wi-Fi em 60 s, watchdog e reinício em até 2,5 min), mas nesse intervalo a torre aparece offline. O intervalo real entre atualizações fica entre 5 e 10 s.
+- A rede do local estava lotada e sem internet utilizável; o hotspot do celular (2,4 GHz, sem desligamento automático) foi o mais estável.
+- O som e a luz são relativos (sem dB nem lux). A direção dos gestos e os limiares de vibração, ruído e proximidade foram calibrados só por observação.
+- O dashboard considera a tampa aberta com luz acima de 50%, e a placa só acima de 90%.
+- O firmware é MicroPython, e não PlatformIO.
+- O slider é o nível da água (decisão da dupla); o parâmetro ajustável na placa é o limite mínimo.
 
 ## Hardware usado (mapa oficial RoboCore)
 
 | Componente | Pino |
 |---|---|
 | OLED SSD1306 128×64 | I2C SDA D21 / SCL D22 (0x3C) |
-| Potenciômetro deslizante | A39 (VN) — leitura invertida (`INVERTER_SLIDER = True`) |
+| Temperatura e umidade HTU21D | I2C 0x40 |
+| Luz, proximidade e gestos APDS-9960 | I2C 0x39 |
+| Acelerômetro MMA8452Q | I2C 0x1D |
+| Potenciômetro deslizante | A39 (VN), leitura invertida |
+| Sensor de som | A36 (VP) |
+| Botão | D27 |
 | Bar graph 25/50/75/100% | D13 / D4 / D16 / D17 |
 | LED RGB | R D19 / G D23 / B D18 |
 | Buzzer externo | D25 (conector SERVO) |
-| Temperatura e umidade HTU21D | I2C 0x40 (usa só a temperatura) |
-| Gestos/luz/proximidade APDS-9960 | I2C 0x39 (usa só a luz ambiente) |
+| Relé externo | D33 (conector RELAY) |
 
 ## Especificação e versões
-
-O que a solução faz e não faz, as funcionalidades com critério de aceite, as interfaces, a arquitetura com o Firebase e o plano de versões estão na [especificação](docs/especificacao.md). Cada sprint termina numa tag e numa release, descritas no [CHANGELOG](CHANGELOG.md).
 
 | Versão | Sprint | Entrega |
 |---|---|---|

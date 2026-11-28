@@ -4,6 +4,30 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+## [1.0.0] - 2026-11-28
+
+Sprint 4, comandos, alarmes e fechamento.
+
+### Adicionado
+- A placa executa os comandos do dashboard e confirma cada um (RF08, RF09): busca os pendentes a cada 5 s, executa e marca como `executado` com o horário do servidor; um pendente há mais de 10 min vira `vencido` sem executar, então nada se repete depois de reiniciar. Comandos: `limite` (aplica e grava `config/limite`), `mensagem` (OLED por 10 s), `reconhecer` (alarmes ativos) e `bomba` (relé D33, estado real em `latest.bombaLigada`).
+- No boot, a placa volta com o último limite de `config/limite`.
+- Seletor de rede na tela Conexão: AUTO, só o Wi-Fi do local ou só o hotspot, gravado na placa.
+- Recuperação automática da conexão: reconexão do Wi-Fi após 60 s sem envio, watchdog de hardware de 60 s e reinício após 2,5 min sem envio.
+- Tabela de testes (`docs/testes.md`) e README com instalação, configuração, uso e limitações.
+
+### Alterado
+- O envio do estado tem prioridade sobre a busca de comandos; o envio imediato ao mudar de estado fica limitado a 1 a cada 3 s; histerese de 4 pontos.
+- Potência do Wi-Fi em 13 dBm, DNS guardado por 10 min e coleta de lixo antes de cada rodada de rede.
+- `firmware/gravar.sh` exige a porta da placa.
+
+### Limitações conhecidas
+- A conexão TLS por requisição deixa a placa perto do limite de memória: às vezes uma requisição falha ou trava, e a torre fica offline até a recuperação automática (até ~2,5 min).
+- O intervalo real entre atualizações fica entre 5 e 10 s.
+- Os comandos ainda precisam ser confirmados com as placas na demonstração (ver `docs/testes.md`).
+- A direção dos gestos e os limiares de vibração, ruído e proximidade foram calibrados só por observação.
+- O dashboard considera a tampa aberta com luz acima de 50%, e a placa só acima de 90%.
+- Firmware em MicroPython, e não em PlatformIO.
+
 ## [0.4.0] - 2026-11-28
 
 Sprint 3, dashboard de monitoramento. O dashboard passa a ler o Firebase e vira o sistema web da Nível, publicado em https://caixa-dagua-54c28.web.app.
