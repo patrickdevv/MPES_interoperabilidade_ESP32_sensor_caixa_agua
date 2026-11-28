@@ -40,25 +40,25 @@ const yDe = (pct) => 208 - Math.max(0, Math.min(100, pct)) * 1.38; // o corpo va
 export function caixa(rotulo, regua = true) {
   const id = novoId("corpo");
   const marcas = !regua ? "" : [0, 25, 50, 75, 100].map((p) =>
-    `<line x1="30" x2="37" y1="${yDe(p)}" y2="${yDe(p)}" stroke="#A3B1C3" stroke-width="1.5"/>` +
-    `<text x="27" y="${yDe(p) + 3.5}" text-anchor="end" font-size="10" font-family="Inter, sans-serif" fill="#6B7A90">${p}</text>`).join("");
+    `<line class="marca-l" x1="30" x2="37" y1="${yDe(p)}" y2="${yDe(p)}" stroke-width="1.5"/>` +
+    `<text class="marca-t" x="27" y="${yDe(p) + 3.5}" text-anchor="end" font-size="10" font-family="Inter, sans-serif">${p}</text>`).join("");
   return `<svg class="caixa-svg" viewBox="0 0 240 230" role="img" aria-label="${esc(rotulo)}">
     <defs><clipPath id="${id}"><path d="${CORPO}"/></clipPath></defs>
-    <ellipse cx="110" cy="217" rx="76" ry="6" fill="#0C1A2B" opacity="0.08"/>
-    <path d="M180 96 H204 V52" stroke="#9AAEC6" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="164" y="186" width="30" height="10" rx="3" fill="#9AAEC6"/><rect x="190" y="183" width="8" height="16" rx="2" fill="#7E93AD"/>
-    <path d="${CORPO}" fill="#EEF3FA"/>
+    <ellipse class="sombra" cx="110" cy="217" rx="76" ry="6"/>
+    <path class="cano" d="M180 96 H204 V52" stroke-width="7" style="fill: none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect class="cano" x="164" y="186" width="30" height="10" rx="3" stroke-width="0"/><rect class="cano2" x="190" y="183" width="8" height="16" rx="2"/>
+    <path class="vidro" d="${CORPO}"/>
     <g clip-path="url(#${id})"><g class="agua" style="transform: translateY(${yDe(0) - 9}px)">
       <g class="mar tras"><path class="onda-tras" d="M0 8 Q25 0 50 8 T100 8 T150 8 T200 8 T250 8 T300 8 T350 8 T400 8 V230 H0Z" fill="${CORES.normal[1]}"/></g>
       <g class="mar"><path class="onda-frente" d="M0 11 Q25 19 50 11 T100 11 T150 11 T200 11 T250 11 T300 11 T350 11 T400 11 V230 H0Z" fill="${CORES.normal[0]}"/></g>
     </g></g>
-    <path d="M42.4 104 H177.6 M45.2 139 H174.8 M48.1 173 H171.9" stroke="#0C1A2B" stroke-opacity="0.09" stroke-width="2" fill="none"/>
-    <line class="limite" x1="44" x2="176" y1="${yDe(25)}" y2="${yDe(25)}" stroke="#0C1A2B" stroke-width="1.6" stroke-dasharray="5 5" opacity="0.55"/>
-    <path d="${CORPO}" fill="none" stroke="#2B4A70" stroke-width="3" stroke-linejoin="round"/>
+    <path class="aneis" d="M42.4 104 H177.6 M45.2 139 H174.8 M48.1 173 H171.9" stroke-width="2" fill="none"/>
+    <line class="limite" x1="44" x2="176" y1="${yDe(25)}" y2="${yDe(25)}" stroke-width="1.6" stroke-dasharray="5 5"/>
+    <path class="contorno" d="${CORPO}" stroke-width="3" stroke-linejoin="round"/>
     <path d="M34 70 Q110 30 186 70 Z" fill="#2F6FD6"/>
     <path d="M52 62 Q110 40 168 62" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3" fill="none" stroke-linecap="round"/>
     <rect x="30" y="64" width="160" height="12" rx="6" fill="#2457B8"/><rect x="96" y="40" width="28" height="11" rx="4" fill="#2457B8"/>
-    ${regua ? `<g aria-hidden="true">${marcas}</g><text class="limite-t" x="186" y="${yDe(25) + 4}" font-size="11" font-weight="700" font-family="Inter, sans-serif" fill="#44546A">mín 25%</text>` : ""}
+    ${regua ? `<g aria-hidden="true">${marcas}</g><text class="limite-t" x="186" y="${yDe(25) + 4}" font-size="11" font-weight="700" font-family="Inter, sans-serif">mín 25%</text>` : ""}
   </svg>`;
 }
 
@@ -152,10 +152,10 @@ export function desenharGrafico(svg, dica, series, op) {
   const buraco = Math.max(120e3, (op.fim - op.ini) / 20);
   for (const s of vistas) {
     for (const tr of trechos(s.pontos, buraco)) {
-      html += `<path d="${suave(tr.map((q) => [x(q.t), y(q.v)]))}" fill="none" stroke="${s.cor}" stroke-width="3" stroke-linecap="round"/>`;
+      html += `<path class="${op.animar ? "linha" : ""}" pathLength="1" d="${suave(tr.map((q) => [x(q.t), y(q.v)]))}" fill="none" stroke="${s.cor}" stroke-width="3" stroke-linecap="round"/>`;
     }
     const u = s.pontos[s.pontos.length - 1];
-    if (u) html += `<circle cx="${x(u.t)}" cy="${y(u.v)}" r="5" fill="#FFFFFF" stroke="${s.cor}" stroke-width="2.5"/>`;
+    if (u) html += `<circle class="ponta" cx="${x(u.t)}" cy="${y(u.v)}" r="5" stroke="${s.cor}" stroke-width="2.5"/>`;
   }
   if (!valores.length) html += `<text class="vazio-t" x="${W / 2}" y="${H / 2}" text-anchor="middle">Sem leituras neste período</text>`;
   html += `<line class="mira" y1="${m.c}" y2="${H - m.b}" visibility="hidden"/>`;

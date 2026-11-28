@@ -1,96 +1,108 @@
-// Nível: o sistema web das caixas d'água. Lê o Firebase em tempo real e manda comandos às placas.
-// Rotas: #/ capa (pública), #/entrar login, #/painel e #/dados (só com login).
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, connectAuthEmulator,
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {
-  getDatabase, ref, onValue, query, orderByChild, startAt, limitToLast, push, serverTimestamp, connectDatabaseEmulator,
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { firebaseConfig } from "./config.js";
-import { nomeTorre, icone } from "./visual.js";
-import { pintarMarcas, vitrine, painel, dados, invalidarGrafico, COR_TORRE } from "./telas.js";
+// Nível: o sistema web das caixas d'água. Rotas: #/ capa (pública), #/entrar login, #/painel e #/dados (só com login).
+// A capa abre leve: o Firebase (banco.js) e as telas do sistema (telas.js) só são baixados quando precisam.
+import { logo, caixa, atualizarCaixa, icone, nomeTorre } from "./visual.js";
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getDatabase(app);
 const $ = (id) => document.getElementById(id);
-
-// Aberto no próprio computador (localhost), o sistema usa só o emulador do Firebase, com dados
-// simulados (firebase/emulador.py). O endereço publicado nunca é localhost, então só vê o banco real.
+const raiz = document.documentElement;
 const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
-if (LOCAL) {
-  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
-  connectDatabaseEmulator(db, "127.0.0.1", 9000);
-  $("seloLocal").hidden = false;
-  $("seloLocalLogin").hidden = false;
-}
-
-const OFFLINE_MS = 15000; // três envios de 5 s perdidos
 const PERIODOS = { "15min": 15 * 60e3, "1h": 60 * 60e3, "24h": 24 * 60 * 60e3 };
-const caixas = new Map(); // torre -> { id, cor, latest, status, config, historico, eventos, comandos, estado, el, parar[] }
-const st = { alvo: null, filtro: "todas", metrica: "nivel", periodo: "1h", desvio: 0, som: false, usuario: null };
-let pararAcesso = null, quadro = 0, audio = null;
+const semMovimento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// usuario: undefined enquanto não se sabe se há sessão, null sem login
+const st = { usuario: undefined, alvo: null, filtro: "todas", metrica: "nivel", periodo: "1h", som: false, tela: null, vista: null, semAcesso: false };
+let banco = null, carregandoBanco = null, telas = null, carregandoTelas = null, quadro = 0, audio = null;
 
-const agora = () => Date.now() + st.desvio;
-const online = (c) => !!c.status?.vistoPorUltimo && agora() - c.status.vistoPorUltimo < OFFLINE_MS;
-const limiteDe = (c) => Number(c.latest?.limite ?? c.config?.limite ?? 25);
-const nivelDe = (c) => Math.max(0, Math.min(100, Math.round(Number(c.latest?.nivel) || 0)));
-function estadoDe(c) {
-  const e = String(c.latest?.estado || "").toLowerCase(), n = nivelDe(c), lim = limiteDe(c);
-  if (e.startsWith("crit") || e === "alarme") return "critico";
-  if (e.startsWith("alert") || e === "atencao") return "alerta";
-  if (e === "normal") return "normal";
-  return n <= lim ? "critico" : n <= lim + 25 ? "alerta" : "normal";
+if (LOCAL) { $("seloLocal").hidden = false; $("seloLocalLogin").hidden = false; }
+
+// ------------------------------------------------------------ o que a capa mostra de cara
+document.querySelectorAll("[data-logo]").forEach((el) => {
+  el.insertAdjacentHTML("afterbegin", logo(el.dataset.logo === "escuro" ? 32 : 34, el.dataset.logo === "escuro"));
+});
+function vitrine() {
+  // as caixas da capa são um exemplo fixo: a página pública não lê o banco
+  const ex = [["Torre A", 12, "critico", "Crítico"], ["Torre B", 70, "normal", "Normal"], ["Torre C", 41, "alerta", "Atenção"]];
+  $("vitrine").innerHTML = ex.map(([n, v, e, r]) => `<div><b>${n}</b>${caixa(`${n} com ${v}%`, false)}<strong>${v}%</strong><span class="chip ${e}">${r}</span></div>`).join("");
+  [...$("vitrine").querySelectorAll("svg")].forEach((s, i) => atualizarCaixa(s, ex[i][1], 25, ex[i][2], `${ex[i][0]} com ${ex[i][1]}%`));
+  const mini = [["A", 12, "critico"], ["B", 70, "normal"], ["C", 41, "alerta"], ["D", 86, "normal"], ["E", 63, "normal"]];
+  $("barrasLogin").innerHTML = mini.map(([n]) => `<div>${caixa(`Torre ${n}`, false)}<span>${n}</span></div>`).join("");
+  [...$("barrasLogin").querySelectorAll("svg")].forEach((s, i) => atualizarCaixa(s, mini[i][1], 25, mini[i][2], `Torre ${mini[i][0]}`));
 }
-const ctx = { online, limiteDe, nivelDe, agora, get alvo() { return st.alvo; }, get periodoMs() { return PERIODOS[st.periodo]; } };
-
-onValue(ref(db, ".info/serverTimeOffset"), (s) => { st.desvio = s.val() || 0; });
-pintarMarcas();
 vitrine();
 $("som").innerHTML = icone("sino");
 $("enviarMsg").innerHTML = icone("enviar");
 
-// ------------------------------------------------------------ rotas
+// a capa aparece por partes conforme a pessoa rola
+const revelar = "IntersectionObserver" in window && !semMovimento()
+  ? new IntersectionObserver((itens) => itens.forEach((i) => { if (i.isIntersecting) { i.target.classList.add("visivel"); revelar.unobserve(i.target); } }), { rootMargin: "0px 0px -8% 0px" })
+  : null;
+document.querySelectorAll("[data-revela]").forEach((el) => (revelar ? revelar.observe(el) : el.classList.add("visivel")));
+
+// ------------------------------------------------------------ carregamento sob demanda
+function carregarBanco() {
+  carregandoBanco ??= import("./banco.js").then((m) => {
+    banco = m.iniciar({
+      local: LOCAL,
+      aoMudar: (info) => { if (info?.semAcesso) st.semAcesso = true; agendar(); },
+      aoUsuario: (u) => {
+        st.usuario = u;
+        if (u) { $("avatar").textContent = (u.email || "?")[0].toUpperCase(); $("nomeUsuario").textContent = (u.email || "").split("@")[0]; }
+        $("entrarCapa").textContent = u ? "Ir para o painel" : "Entrar";
+        $("entrarCapa").href = u ? "#/painel" : "#/entrar";
+        rota();
+      },
+    });
+    return banco;
+  });
+  return carregandoBanco;
+}
+const carregarTelas = () => (carregandoTelas ??= import("./telas.js").then((m) => (telas = m)));
+// na capa, o Firebase vem quando o navegador fica livre, só para saber se já há sessão
+const quandoLivre = (f) => setTimeout(() => (window.requestIdleCallback || setTimeout)(f), 2000);
+
+// ------------------------------------------------------------ rotas, com a tela anterior saindo e a nova chegando
+function trocar(mudar, entreTelas) {
+  if (!document.startViewTransition || semMovimento() || st.tela === null) { mudar(); return; }
+  if (entreTelas) raiz.classList.add("trocando-rota");
+  const t = document.startViewTransition(mudar);
+  t.finished.finally(() => raiz.classList.remove("trocando-rota"));
+}
 function rota() {
   const r = location.hash.replace(/^#\/?/, "");
-  const logado = !!st.usuario;
-  if ((r === "painel" || r === "dados") && !logado) { location.replace("#/entrar"); return; }
-  if (r === "entrar" && logado) { location.replace("#/painel"); return; }
-  const tela = r === "entrar" ? "login" : r === "painel" || r === "dados" ? "app" : "capa";
-  $("telaCapa").hidden = tela !== "capa";
-  $("telaLogin").hidden = tela !== "login";
-  $("telaApp").hidden = tela !== "app";
-  $("vistaPainel").hidden = r !== "painel";
-  $("vistaDados").hidden = r !== "dados";
-  $("abaPainel").toggleAttribute("aria-current", r === "painel");
-  $("abaDados").toggleAttribute("aria-current", r === "dados");
-  if (r === "painel") $("abaPainel").setAttribute("aria-current", "page");
-  if (r === "dados") $("abaDados").setAttribute("aria-current", "page");
-  // links da capa para as seções (#historia, #como) não são rotas: ficam na capa e rolam até lá
-  if (tela === "capa" && r && !["", "/"].includes(r)) document.getElementById(r)?.scrollIntoView();
-  document.title = { capa: "Nível · controle completo da água do condomínio", login: "Entrar · Nível",
-    app: (r === "dados" ? "Dados" : "Painel") + " · Nível" }[tela];
-  invalidarGrafico();
-  agendar();
+  const doSistema = r === "painel" || r === "dados";
+  if (doSistema || r === "entrar") carregarBanco();
+  if (doSistema) carregarTelas().then(agendar);
+  if (doSistema && st.usuario === null) { location.replace("#/entrar"); return; }
+  if (r === "entrar" && st.usuario) { location.replace("#/painel"); return; }
+  if (["historia", "como", "quem"].includes(r)) { if (st.tela !== "capa") location.replace("#/"); else $(r)?.scrollIntoView({ behavior: semMovimento() ? "auto" : "smooth" }); return; }
+  const tela = r === "entrar" ? "login" : doSistema ? "app" : "capa";
+  const vista = doSistema ? r : null;
+  if (tela === st.tela && vista === st.vista) return;
+  const entreTelas = tela !== st.tela;
+  trocar(() => {
+    $("telaCapa").hidden = tela !== "capa";
+    $("telaLogin").hidden = tela !== "login";
+    $("telaApp").hidden = tela !== "app";
+    $("vistaPainel").hidden = vista !== "painel";
+    $("vistaDados").hidden = vista !== "dados";
+    for (const [aba, v] of [["abaPainel", "painel"], ["abaDados", "dados"]]) {
+      if (vista === v) $(aba).setAttribute("aria-current", "page"); else $(aba).removeAttribute("aria-current");
+    }
+    document.title = { capa: "Nível · controle completo da água do condomínio", login: "Entrar · Nível", app: (vista === "dados" ? "Dados" : "Painel") + " · Nível" }[tela];
+    st.tela = tela; st.vista = vista;
+    if (entreTelas) scrollTo(0, 0);
+    telas?.invalidarGrafico();
+    desenhar();
+  }, entreTelas);
+  if (tela === "capa" && !carregandoBanco) quandoLivre(() => carregarBanco());
 }
 addEventListener("hashchange", rota);
 
 // ------------------------------------------------------------ login
-onAuthStateChanged(auth, (u) => {
-  st.usuario = u;
-  if (u) {
-    $("avatar").textContent = (u.email || "?")[0].toUpperCase();
-    $("nomeUsuario").textContent = (u.email || "").split("@")[0];
-    iniciar();
-  } else encerrar();
-  rota();
-});
 $("formLogin").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("erroLogin").textContent = "";
+  $("botaoEntrar").classList.add("carregando-btn");
   try {
-    await signInWithEmailAndPassword(auth, $("email").value.trim(), $("senha").value);
+    await (await carregarBanco()).entrar($("email").value.trim(), $("senha").value);
     location.hash = "#/painel";
   } catch (erro) {
     $("erroLogin").textContent = {
@@ -99,93 +111,63 @@ $("formLogin").addEventListener("submit", async (e) => {
       "auth/user-disabled": "Esta conta foi desativada.",
       "auth/invalid-email": "Esse e-mail não parece válido.",
     }[erro.code] || "E-mail ou senha incorretos.";
-  }
+  } finally { $("botaoEntrar").classList.remove("carregando-btn"); }
 });
 $("esqueci").addEventListener("click", async () => {
   const email = $("email").value.trim();
   if (!email) { $("erroLogin").textContent = "Escreva o seu e-mail primeiro."; return; }
-  try { await sendPasswordResetEmail(auth, email); } catch { /* não revela se a conta existe */ }
+  try { await (await carregarBanco()).esqueci(email); } catch { /* não revela se a conta existe */ }
   $("erroLogin").textContent = "Se a conta existir, o e-mail para trocar a senha chega em instantes.";
 });
-$("sair").addEventListener("click", async () => { await signOut(auth); location.hash = "#/"; });
-
-// ------------------------------------------------------------ assinaturas do banco
-function iniciar() {
-  if (pararAcesso) return;
-  pararAcesso = onValue(ref(db, "acesso/placas"), (s) => {
-    const torres = [...new Set(Object.values(s.val() || {}))].sort();
-    for (const t of torres) if (!caixas.has(t)) assinar(t);
-    for (const [t, c] of caixas) if (!torres.includes(t)) remover(t, c);
-    if (!caixas.has(st.alvo)) st.alvo = torres[0] || null;
-    agendar();
-  }, () => { $("frase").textContent = "Esta conta não é de administradora, e por isso não vê as caixas."; });
-}
-function encerrar() {
-  if (pararAcesso) pararAcesso();
-  pararAcesso = null;
-  for (const [t, c] of caixas) remover(t, c);
+$("sair").addEventListener("click", async () => {
+  await banco.sair();
   st.alvo = null;
   for (const id of ["kpis", "alvo", "comandos", "filtroTorres", "resumo", "legenda", "tabela", "eventos", "grafico", "alertaAtivo"]) $(id).innerHTML = "";
-  $("frase").textContent = "Carregando as caixas…";
+  $("torres").innerHTML = '<p class="vazio" id="semTorres" hidden></p>';
   $("mensagem").value = "";
-  invalidarGrafico();
-}
-function assinar(t) {
-  const c = { id: t, cor: COR_TORRE[caixas.size % COR_TORRE.length], latest: null, status: null, config: null,
-    historico: [], eventos: [], comandos: [], estado: null, parar: [] };
-  caixas.set(t, c);
-  const b = `devices/${t}`;
-  const lista = (snap) => { const r = []; snap.forEach((f) => { r.push({ id: f.key, torre: t, ...f.val() }); }); return r; };
-  c.parar.push(onValue(ref(db, `${b}/latest`), (s) => { c.latest = s.val(); agendar(); }));
-  c.parar.push(onValue(ref(db, `${b}/status`), (s) => { c.status = s.val(); agendar(); }));
-  c.parar.push(onValue(ref(db, `${b}/config`), (s) => { c.config = s.val(); agendar(); }));
-  c.parar.push(onValue(query(ref(db, `${b}/events`), orderByChild("ts"), limitToLast(40)), (s) => { c.eventos = lista(s); agendar(); }));
-  c.parar.push(onValue(query(ref(db, `${b}/commands`), orderByChild("criadoEm"), limitToLast(8)), (s) => { c.comandos = lista(s); agendar(); }));
-  assinarHistorico(c);
-}
-function assinarHistorico(c) {
-  if (c.pararHist) c.pararHist();
-  // só o período escolhido desce para o navegador
-  const q = query(ref(db, `devices/${c.id}/history`), orderByChild("ts"), startAt(agora() - PERIODOS[st.periodo]));
-  c.pararHist = onValue(q, (s) => { c.historico = []; s.forEach((f) => { c.historico.push(f.val()); }); agendar(); });
-}
-function remover(t, c) {
-  c.parar.forEach((p) => p());
-  if (c.pararHist) c.pararHist();
-  c.el?.remove();
-  caixas.delete(t);
-}
+  location.hash = "#/";
+});
 
 // ------------------------------------------------------------ desenho
 function agendar() { if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; desenhar(); }); }
 function desenhar() {
-  if (!st.usuario) return;
-  const lista = [...caixas.values()];
+  if (st.tela !== "app" || !telas) return;
+  const lista = banco ? [...banco.caixas.values()] : [];
   let on = 0;
   for (const c of lista) {
     const antes = c.estado;
-    c.estado = estadoDe(c);
-    if (online(c)) { on++; if (c.estado === "critico" && antes && antes !== "critico") bipes(); }
+    c.estado = banco.estadoDe(c);
+    if (banco.online(c)) { on++; if (c.estado === "critico" && antes && antes !== "critico") bipes(); }
   }
+  if (!st.alvo || !lista.some((c) => c.id === st.alvo)) st.alvo = lista[0]?.id || null;
   const chip = $("chipOnline");
   chip.className = "chip " + (on ? "normal" : "offline");
-  chip.lastElementChild.textContent = `${on} de ${lista.length} online`;
+  chip.lastElementChild.textContent = banco?.acessoPronto ? `${on} de ${lista.length} online` : "conectando";
   const h = new Date().getHours();
-  $("saudacao").textContent = `${h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"}, ${$("nomeUsuario").textContent}`;
-  if (!$("vistaPainel").hidden) painel(lista, ctx);
-  if (!$("vistaDados").hidden) dados(lista, ctx, st);
+  $("saudacao").textContent = `${h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"}${$("nomeUsuario").textContent ? ", " + $("nomeUsuario").textContent : ""}`;
+  const ctx = {
+    online: (c) => banco.online(c), limiteDe: (c) => banco.limiteDe(c), nivelDe: (c) => banco.nivelDe(c), agora: () => (banco ? banco.agora() : Date.now()),
+    acessoPronto: !!banco?.acessoPronto && st.usuario, alvo: st.alvo, periodoMs: PERIODOS[st.periodo],
+  };
+  if (st.semAcesso) { $("frase").textContent = "Esta conta não é de administradora, e por isso não vê as caixas."; return; }
+  if (st.vista === "painel") telas.painel(lista, ctx);
+  if (st.vista === "dados") {
+    banco?.historico(PERIODOS[st.periodo]); // o histórico só desce quando a aba Dados abre
+    telas.dados(lista, ctx, st);
+  }
 }
 
 // ------------------------------------------------------------ comandos
 function aviso(texto) {
   const t = $("toast");
-  t.textContent = texto; t.hidden = false;
-  clearTimeout(aviso.t); aviso.t = setTimeout(() => { t.hidden = true; }, 3500);
+  clearTimeout(aviso.t); clearTimeout(aviso.s);
+  t.classList.remove("saindo"); t.textContent = texto; t.hidden = false;
+  aviso.t = setTimeout(() => { t.classList.add("saindo"); aviso.s = setTimeout(() => { t.hidden = true; }, 220); }, 3200);
 }
 async function enviarComando(torre, tipo, valor) {
-  if (!torre) return false;
+  if (!torre || !banco) return false;
   try {
-    await push(ref(db, `devices/${torre}/commands`), { tipo, valor, criadoEm: serverTimestamp(), criadoPor: st.usuario.email, estado: "pendente" });
+    await banco.comando(torre, tipo, valor, st.usuario.email);
     aviso(`Enviado para a ${nomeTorre(torre)}. Aguardando a placa confirmar.`);
     return true;
   } catch {
@@ -202,11 +184,7 @@ $("alvo").addEventListener("click", (e) => {
   agendar();
 });
 $("limite").addEventListener("input", (e) => { e.target.dataset.mexido = "1"; $("limiteSaida").textContent = e.target.value + "%"; });
-$("fLimite").addEventListener("submit", (e) => {
-  e.preventDefault();
-  enviarComando(st.alvo, "limite", Number($("limite").value));
-  delete $("limite").dataset.mexido;
-});
+$("fLimite").addEventListener("submit", (e) => { e.preventDefault(); enviarComando(st.alvo, "limite", Number($("limite").value)); delete $("limite").dataset.mexido; });
 $("fMensagem").addEventListener("submit", (e) => {
   e.preventDefault();
   const m = $("mensagem").value.trim().slice(0, 40);
@@ -228,24 +206,24 @@ $("alertaAtivo").addEventListener("click", (e) => {
 // ------------------------------------------------------------ dados: filtros e CSV
 $("filtroTorres").addEventListener("click", (e) => {
   const b = e.target.closest("[data-filtro]");
-  if (b) { st.filtro = b.dataset.filtro; invalidarGrafico(); agendar(); }
+  if (b) { st.filtro = b.dataset.filtro; telas?.invalidarGrafico(); agendar(); }
 });
 document.querySelectorAll("[data-metrica]").forEach((b) => b.addEventListener("click", () => {
   st.metrica = b.dataset.metrica;
   document.querySelectorAll("[data-metrica]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  invalidarGrafico(); agendar();
+  telas?.invalidarGrafico(); agendar();
 }));
 document.querySelectorAll("[data-periodo]").forEach((b) => b.addEventListener("click", () => {
   st.periodo = b.dataset.periodo;
   document.querySelectorAll("[data-periodo]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  for (const c of caixas.values()) assinarHistorico(c);
-  invalidarGrafico();
+  telas?.invalidarGrafico(); agendar();
 }));
 $("csv").addEventListener("click", () => {
-  const ini = agora() - PERIODOS[st.periodo];
+  if (!banco) return;
+  const ini = banco.agora() - PERIODOS[st.periodo];
   const campos = ["nivel", "temperatura", "umidade", "luz", "som", "vibracao"];
   const linhas = [["torre", "data_hora", ...campos].join(";")];
-  for (const c of caixas.values()) {
+  for (const c of banco.caixas.values()) {
     if (st.filtro !== "todas" && c.id !== st.filtro) continue;
     for (const p of c.historico.filter((h) => h.ts >= ini)) linhas.push([c.id, new Date(p.ts).toLocaleString("pt-BR"), ...campos.map((k) => p[k] ?? "")].join(";"));
   }
@@ -281,6 +259,6 @@ $("som").addEventListener("click", (e) => {
 
 setInterval(agendar, 1000);
 // reassinar o histórico a cada 5 min evita acumular o dia inteiro com a página aberta
-setInterval(() => { for (const c of caixas.values()) assinarHistorico(c); }, 5 * 60e3);
-addEventListener("resize", () => { invalidarGrafico(); agendar(); });
+setInterval(() => banco?.renovarHistorico(), 5 * 60e3);
+addEventListener("resize", () => { telas?.invalidarGrafico(); agendar(); });
 rota();

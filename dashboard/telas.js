@@ -1,26 +1,29 @@
-// O que é desenhado a partir dos dados: a vitrine da capa, o Painel e os Dados.
-import { nomeTorre, hora, horaSeg, relativo, esc, num, icone, caixa, atualizarCaixa, desenharGrafico, logo } from "./visual.js";
+// O Painel e os Dados, desenhados a partir dos dados do banco. Carregado só quando a pessoa entra no sistema.
+import { nomeTorre, hora, horaSeg, relativo, esc, num, icone, caixa, atualizarCaixa, desenharGrafico } from "./visual.js";
 
 const $ = (id) => document.getElementById(id);
 const ROTULO = { normal: "Normal", alerta: "Atenção", critico: "Crítico", offline: "Sem sinal" };
-export const COR_TORRE = ["#1D5CFF", "#8E6CF0", "#0FA3B1", "#F08A24", "#D6458F", "#5B6B80"];
+const esq = (estilo, classe = "") => `<div class="esq ${classe}" style="${estilo}"></div>`;
 
-// ------------------------------------------------------------ marca, capa e login
-export function pintarMarcas() {
-  document.querySelectorAll("[data-logo]").forEach((el) => {
-    el.insertAdjacentHTML("afterbegin", logo(el.dataset.logo === "escuro" ? 32 : 34, el.dataset.logo === "escuro"));
-  });
+// ------------------------------------------------------------ skeleton: o lugar do que ainda está chegando
+function esqueletoPainel() {
+  $("frase").innerHTML = esq("width: min(420px, 70vw); height: 34px; margin-top: 6px");
+  $("kpis").innerHTML = '<div class="kpi esq"></div>'.repeat(4);
+  if (!$("torres").querySelector(".torre-esq")) {
+    $("torres").innerHTML = Array.from({ length: 3 }, () => `<div class="cartao torre torre-esq" aria-hidden="true">
+      <div class="torre-topo">${esq("width: 90px; height: 22px")}${esq("width: 72px; height: 26px; border-radius: 999px")}</div>
+      ${esq("", "tanque")}${esq("width: 120px; height: 44px")}
+      <div class="medidas">${esq("height: 52px").repeat(4)}</div></div>`).join("") + '<p class="vazio" id="semTorres" hidden></p>';
+  }
+  $("alertaAtivo").className = "cartao alerta-ativo tranquilo";
+  $("alertaAtivo").innerHTML = `${esq("width: 40px; height: 40px; flex: none")}<div style="flex:1;display:grid;gap:8px">${esq("width: 70%", "esq-linha")}${esq("width: 90%", "esq-linha")}</div>`;
 }
 
-// na capa, as caixas são um exemplo fixo: a página pública não lê o banco
-export function vitrine() {
-  const ex = [["Torre A", 12, "critico"], ["Torre B", 70, "normal"], ["Torre C", 41, "alerta"]];
-  $("vitrine").innerHTML = ex.map(([n, v, e]) =>
-    `<div><b>${n}</b>${caixa(`${n} com ${v}%`, false)}<strong>${v}%</strong><span class="chip ${e}">${ROTULO[e]}</span></div>`).join("");
-  [...$("vitrine").querySelectorAll("svg")].forEach((s, i) => atualizarCaixa(s, ex[i][1], 25, ex[i][2], `${ex[i][0]} com ${ex[i][1]}%`));
-  const mini = [["A", 12, "critico"], ["B", 70, "normal"], ["C", 41, "alerta"], ["D", 86, "normal"], ["E", 63, "normal"]];
-  $("barrasLogin").innerHTML = mini.map(([n]) => `<div>${caixa(`Torre ${n}`, false)}<span>${n}</span></div>`).join("");
-  [...$("barrasLogin").querySelectorAll("svg")].forEach((s, i) => atualizarCaixa(s, mini[i][1], 25, mini[i][2], `Torre ${mini[i][0]}`));
+export function esqueletoDados() {
+  $("resumo").innerHTML = '<div class="esq"></div>'.repeat(4);
+  $("tabela").innerHTML = Array.from({ length: 6 }, () => `<tr>${"<td>" + esq("", "esq-linha") + "</td>".repeat(1)}`.repeat(6) + "</tr>").join("");
+  $("eventos").innerHTML = Array.from({ length: 4 }, () => `<li>${esq("width: 10px; height: 10px; border-radius: 50%; flex: none")}<div style="display:grid;gap:6px">${esq("width: 80%", "esq-linha")}${esq("width: 40%", "esq-linha")}</div></li>`).join("");
+  if (!$("grafico").parentElement.querySelector(".grafico-esq")) $("grafico").insertAdjacentHTML("afterend", '<div class="esq grafico-esq"></div>');
 }
 
 // ------------------------------------------------------------ Painel
@@ -36,48 +39,55 @@ function frase(lista, ctx) {
   return on.length === lista.length ? "Todas as caixas estão abastecidas." : "As caixas online estão abastecidas.";
 }
 
-function cartaoTorre(c) {
+function cartaoTorre(c, ordem) {
   const el = document.createElement("article");
-  el.className = "cartao torre";
+  el.className = "cartao torre entra";
+  el.style.setProperty("--i", ordem);
   el.dataset.id = c.id;
   el.innerHTML = `<div class="torre-topo"><h2>${nomeTorre(c.id)}</h2><span class="chip"><i></i><span></span></span></div>
-    ${caixa(nomeTorre(c.id))}
-    <div class="torre-leitura"><strong class="pct">--</strong><div><div class="lim"></div><div class="visto"></div></div></div>
-    <dl class="medidas"></dl>`;
+    <div class="torre-corpo"><div class="torre-caixa">${caixa(nomeTorre(c.id))}</div>
+      <div class="torre-info"><div class="torre-leitura"><strong class="pct">--</strong><div><div class="lim"></div><div class="visto"></div></div></div>
+      <dl class="medidas"></dl></div></div>`;
   return el;
 }
 
 function medidas(l) {
   const tampaAberta = l.tampaAberta ?? (Array.isArray(l.alarmes) && l.alarmes.includes("tampa") ? true : l.luz != null ? l.luz >= 50 : null);
   const bomba = l.bombaLigada ?? (l.vibracao != null ? l.vibracao >= 40 : null);
-  const m = [
+  return [
     ["Temperatura", l.temperatura == null ? "--" : `${num(l.temperatura, 1)} °C`, false],
     ["Umidade", l.umidade == null ? "--" : `${Math.round(l.umidade)}%`, l.umidade >= 85],
     ["Tampa", tampaAberta == null ? "--" : tampaAberta ? "Aberta" : "Fechada", !!tampaAberta],
     ["Bomba", bomba == null ? "--" : bomba ? "Ligada" : "Parada", false],
-  ];
-  return m.map(([r, v, ruim]) => `<div><dt>${r}</dt><dd class="${ruim ? "ruim" : ""}">${v}</dd></div>`).join("");
+  ].map(([r, v, ruim]) => `<div><dt>${r}</dt><dd class="${ruim ? "ruim" : ""}">${v}</dd></div>`).join("");
 }
 
 export function painel(lista, ctx) {
+  // ainda sem a lista de torres, ou sem a primeira leitura de nenhuma: o skeleton segura o lugar
+  const carregando = !ctx.acessoPronto || (lista.length && lista.every((c) => c.latest === undefined));
+  if (carregando) { esqueletoPainel(); comandos(lista, ctx); return; }
+  $("torres").querySelectorAll(".torre-esq").forEach((e) => e.remove());
   const on = lista.filter(ctx.online);
   $("frase").textContent = frase(lista, ctx);
   const media = on.length ? Math.round(on.reduce((s, c) => s + ctx.nivelDe(c), 0) / on.length) + "%" : "--";
   const crit = on.filter((c) => c.estado === "critico").length;
-  $("kpis").innerHTML = [["Torres", lista.length, "#0C1A2B"], ["Online", on.length, "#0E7A5A"],
-    ["Críticas", crit, crit ? "#B4262C" : "#0C1A2B"], ["Nível médio", media, "#0C1A2B"]]
+  $("kpis").innerHTML = [["Torres", lista.length, "var(--tinta)"], ["Online", on.length, "var(--ok-texto)"],
+    ["Críticas", crit, crit ? "var(--critico-texto)" : "var(--tinta)"], ["Nível médio", media, "var(--tinta)"]]
     .map(([r, v, cor]) => `<div class="kpi"><small>${r}</small><strong style="color:${cor}">${v}</strong></div>`).join("");
-
   $("semTorres").hidden = lista.length > 0;
-  for (const c of lista) {
+  $("semTorres").textContent = "Nenhuma torre cadastrada ainda.";
+
+  lista.forEach((c, i) => {
+    if (c.latest === undefined) return; // essa torre ainda não respondeu
     if (!c.el) {
-      c.el = cartaoTorre(c);
+      c.el = cartaoTorre(c, i);
       const depois = [...$("torres").querySelectorAll(".torre")].find((x) => x.dataset.id > c.id);
-      $("torres").insertBefore(c.el, depois || null);
+      $("torres").insertBefore(c.el, depois || $("semTorres"));
     }
     const ok = ctx.online(c), e = ok ? c.estado : "offline", l = c.latest || {};
     const nivel = ctx.nivelDe(c), lim = ctx.limiteDe(c), visto = c.status?.vistoPorUltimo;
-    c.el.className = `cartao torre ${e}`;
+    c.el.classList.remove("normal", "alerta", "critico", "offline");
+    c.el.classList.add(e);
     const chip = c.el.querySelector(".chip");
     chip.className = `chip ${e}`;
     chip.lastElementChild.textContent = ROTULO[e];
@@ -88,7 +98,7 @@ export function painel(lista, ctx) {
     v.className = "visto" + (ok ? "" : " ruim");
     v.textContent = !visto ? "aguardando a placa" : ok ? `atualizado ${relativo(ctx.agora() - visto)}` : `sem sinal ${relativo(ctx.agora() - visto)}`;
     c.el.querySelector(".medidas").innerHTML = medidas(l);
-  }
+  });
   alertaAtivo(lista, ctx);
   comandos(lista, ctx);
 }
@@ -107,8 +117,8 @@ function alertaAtivo(lista, ctx) {
   const evento = [...pior.eventos].reverse().find((e) => /critico|alerta/.test(e.tipo));
   const reconhecido = evento?.reconhecido;
   const critico = pior.estado === "critico";
-  box.className = "cartao alerta-ativo" + (critico ? "" : " tranquilo");
-  box.innerHTML = `<span class="bola" style="${critico ? "" : "background:#FFF4E0;color:#8A5300"}">${icone("alerta", 20)}</span>
+  box.className = "cartao alerta-ativo" + (critico ? "" : " atencao");
+  box.innerHTML = `<span class="bola">${icone("alerta", 20)}</span>
     <div style="flex:1;min-width:0"><b>${nomeTorre(pior.id)} ${critico ? "no nível crítico" : "perto do limite"}</b>
     <p>${ctx.nivelDe(pior)}%, ${critico ? "abaixo" : "perto"} do limite de ${ctx.limiteDe(pior)}%${evento?.ts ? `, desde ${hora(evento.ts)}` : ""}${reconhecido ? " · reconhecido" : ""}</p>
     <button class="btn pequeno ${critico ? "perigo" : ""}" data-reconhecer="${esc(pior.id)}" ${reconhecido ? "disabled" : ""}>${reconhecido ? "Alarme reconhecido" : "Reconhecer alarme"}</button></div>`;
@@ -116,8 +126,8 @@ function alertaAtivo(lista, ctx) {
 
 const NOMES_CMD = { limite: "Limite", mensagem: "Mensagem", reconhecer: "Reconhecer alarme", bomba: "Bomba" };
 function comandos(lista, ctx) {
-  $("alvo").innerHTML = lista.map((c) =>
-    `<button data-torre="${esc(c.id)}" aria-pressed="${c.id === ctx.alvo}" title="${nomeTorre(c.id)}">${esc(nomeTorre(c.id).replace("Torre ", ""))}</button>`).join("");
+  const alvo = lista.map((c) => `<button data-torre="${esc(c.id)}" aria-pressed="${c.id === ctx.alvo}" title="${nomeTorre(c.id)}">${esc(nomeTorre(c.id).replace("Torre ", ""))}</button>`).join("");
+  if ($("alvo").innerHTML !== alvo) $("alvo").innerHTML = alvo;
   const c = lista.find((x) => x.id === ctx.alvo);
   if (!c) { $("comandos").innerHTML = ""; return; }
   const lim = $("limite");
@@ -126,8 +136,7 @@ function comandos(lista, ctx) {
   if (bomba.dataset.enviando !== c.id) bomba.setAttribute("aria-pressed", String(!!c.latest?.bombaLigada));
   $("comandos").innerHTML = !c.comandos.length ? `<li class="vazio">Nenhum comando para a ${nomeTorre(c.id)}.</li>`
     : [...c.comandos].reverse().map((k) => {
-      const valor = k.tipo === "limite" ? `${k.valor}%` : k.tipo === "bomba" ? (k.valor ? "ligar" : "desligar")
-        : k.tipo === "mensagem" ? `"${k.valor}"` : "";
+      const valor = k.tipo === "limite" ? `${k.valor}%` : k.tipo === "bomba" ? (k.valor ? "ligar" : "desligar") : k.tipo === "mensagem" ? `"${k.valor}"` : "";
       const est = k.estado === "executado" ? `executado ${k.executadoEm ? hora(k.executadoEm) : ""}` : k.estado === "vencido" ? "vencido" : "pendente";
       return `<li><span><b>${esc(NOMES_CMD[k.tipo] || k.tipo)} ${esc(valor)}</b> <span>· ${k.criadoEm ? hora(k.criadoEm) : ""}</span></span><span class="est ${esc(k.estado)}">${esc(est)}</span></li>`;
     }).join("");
@@ -139,7 +148,7 @@ const EVENTOS = {
   nivel_alerta: ["Nível de atenção", "#F5A524"], alerta_inicio: ["Nível de atenção", "#F5A524"],
   normalizado: ["Voltou ao normal", "#12A57A"], nivel_normal: ["Voltou ao normal", "#12A57A"], critico_fim: ["Saiu do crítico", "#12A57A"],
   tampa_aberta: ["Tampa aberta", "#E5484D"], vazamento: ["Possível vazamento", "#E5484D"],
-  bomba_ligada: ["Bomba ligou", "#1D5CFF"], bomba_desligada: ["Bomba desligou", "#1D5CFF"],
+  bomba_ligada: ["Bomba ligou", "#4D84FF"], bomba_desligada: ["Bomba desligou", "#4D84FF"],
   vibracao: ["Vibração forte", "#F5A524"], ruido: ["Ruído alto", "#F5A524"],
 };
 const METRICAS = {
@@ -147,12 +156,16 @@ const METRICAS = {
   temperatura: { titulo: "Temperatura", unidade: " °C", casas: 1 },
   umidade: { titulo: "Umidade", unidade: "%", min: 0, max: 100, casas: 0 },
 };
-let chaveGrafico = "";
+let chaveGrafico = "", chaveFiltro = "";
 
 export function dados(lista, ctx, st) {
-  $("filtroTorres").innerHTML = [["todas", "Todas", "#0C1A2B"], ...lista.map((c) => [c.id, nomeTorre(c.id), c.cor])]
+  const filtros = [["todas", "Todas", "var(--tinta)"], ...lista.map((c) => [c.id, nomeTorre(c.id), c.cor])]
     .map(([id, nome, cor]) => `<button data-filtro="${esc(id)}" aria-pressed="${st.filtro === id}"><i style="background:${cor}"></i>${esc(nome)}</button>`).join("");
+  if ($("filtroTorres").innerHTML !== filtros) $("filtroTorres").innerHTML = filtros;
   const sel = st.filtro === "todas" ? lista : lista.filter((c) => c.id === st.filtro);
+  // enquanto o histórico do período não desceu, o skeleton segura o lugar
+  if (!ctx.acessoPronto || sel.some((c) => !c.historicoPronto)) { esqueletoDados(); chaveGrafico = ""; return; }
+  $("grafico").parentElement.querySelector(".grafico-esq")?.remove();
   const ini = ctx.agora() - ctx.periodoMs, fim = ctx.agora();
   const pontos = sel.flatMap((c) => c.historico.filter((p) => p.ts >= ini).map((p) => ({ ...p, torre: c.id, limite: ctx.limiteDe(c) })));
   const comNivel = pontos.filter((p) => p.nivel != null);
@@ -169,15 +182,18 @@ export function dados(lista, ctx, st) {
   const m = METRICAS[st.metrica];
   $("tituloGrafico").textContent = `${m.titulo} ${st.filtro === "todas" ? "das torres" : "da " + nomeTorre(st.filtro)}`;
   $("legenda").innerHTML = sel.map((c) => `<span><i style="background:${c.cor}"></i>${nomeTorre(c.id)}</span>`).join("") +
-    (st.metrica === "nivel" ? '<span><i style="background:none;border-top:2px dashed #6B7A90;height:0"></i>limite mínimo</span>' : "");
+    (st.metrica === "nivel" ? '<span><i style="background:none;border-top:2px dashed var(--apagado);height:0"></i>limite mínimo</span>' : "");
+  const filtro = [st.metrica, st.periodo, st.filtro].join("|");
   const ultimo = sel.map((c) => `${c.id}:${c.historico.length}:${c.historico[c.historico.length - 1]?.ts || 0}:${ctx.limiteDe(c)}`).join(",");
-  const chave = [st.metrica, st.periodo, st.filtro, ultimo, Math.floor(fim / 15000), innerWidth].join("|");
+  const chave = [filtro, ultimo, Math.floor(fim / 15000), innerWidth].join("|");
   if (chave !== chaveGrafico) {
     chaveGrafico = chave;
+    const animar = filtro !== chaveFiltro; // as linhas se desenham só quando o filtro muda, não a cada leitura nova
+    chaveFiltro = filtro;
     desenharGrafico($("grafico"), $("dica"), sel.map((c) => ({
       nome: nomeTorre(c.id), cor: c.cor, limite: st.metrica === "nivel" ? ctx.limiteDe(c) : undefined,
       pontos: c.historico.filter((p) => p[st.metrica] != null).map((p) => ({ t: p.ts, v: Number(p[st.metrica]) })),
-    })), { ...m, ini, fim });
+    })), { ...m, ini, fim, animar });
   }
 
   const linhas = comNivel.sort((a, b) => b.ts - a.ts).slice(0, 80);
@@ -190,10 +206,10 @@ export function dados(lista, ctx, st) {
 
   const evs = sel.flatMap((c) => c.eventos).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 40);
   $("eventos").innerHTML = !evs.length ? '<li class="vazio">Nenhum evento ainda.</li>' : evs.map((e) => {
-    const [txt, cor] = EVENTOS[e.tipo] || [String(e.tipo).replaceAll("_", " "), "#6B7A90"];
-    const valor = e.valor != null && e.valor !== "" ? ` · ${esc(e.valor)}${typeof e.valor === "number" ? "%" : ""}` : "";
+    const [txt, cor] = EVENTOS[e.tipo] || [String(e.tipo).replaceAll("_", " "), "var(--apagado)"];
+    const valor = e.valor != null && e.valor !== "" ? `${esc(e.valor)}${typeof e.valor === "number" ? "%" : ""}` : "";
     return `<li><span class="ponto" style="background:${cor}"></span><div><strong>${esc(txt)} na ${nomeTorre(e.torre)}</strong>` +
-      `<small>${valor ? valor.slice(3) : ""}${e.reconhecido ? `${valor ? " · " : ""}reconhecido` : ""}</small></div><time>${e.ts ? hora(e.ts) : ""}</time></li>`;
+      `<small>${valor}${e.reconhecido ? `${valor ? " · " : ""}reconhecido` : ""}</small></div><time>${e.ts ? hora(e.ts) : ""}</time></li>`;
   }).join("");
 }
 
