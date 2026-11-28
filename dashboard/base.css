@@ -1,0 +1,147 @@
+/* Nível · identidade visual do sistema (a mesma do protótipo aprovado), nos temas claro e escuro.
+   Três arquivos, nesta ordem: base.css (cores, temas, animações e peças comuns), capa.css (capa e login) e sistema.css (Painel e Dados) */
+:root {
+  color-scheme: light;
+  --tinta: #0C1A2B; --tinta2: #26364B; --texto2: #44546A; --apagado: #6B7A90;
+  --linha: #E4E9F0; --linha2: #F0F3F7; --fundo: #F5F7FA; --sup: #FFFFFF; --suave-fundo: #F9FAFC;
+  --borda-campo: #D5DDE8; --seg-fundo: #F0F3F7; --grade: #EEF2F7;
+  --acao: #1D5CFF; --acao-escura: #0F3FC2; --agua: #3D7BFF;
+  --realce-fundo: #E8EFFF; --realce-borda: #A9C0FF; --realce-texto: #0F3FC2;
+  --ok: #12A57A; --ok-texto: #0E7A5A; --ok-fundo: #E6F6F0;
+  --atencao: #F5A524; --atencao-texto: #8A5300; --atencao-fundo: #FFF4E0; --atencao-borda: #F6DDAE;
+  --critico: #E5484D; --critico-texto: #B4262C; --critico-fundo: #FDECEC; --critico-borda: #F3C4C6; --perigo: #C3333A;
+  --off-fundo: #EEF2F7; --off-texto: #5B6B80; --local-fundo: #F1ECFF; --local-texto: #5A3FC0;
+  --marinho: #0C1A2B; --marinho-texto: #B7C3D3; --marinho-borda: #1E2E43; --com-nivel: #0C1A2B;
+  --esq1: #EBEFF5; --esq2: #F7F9FC;
+  --dica-fundo: #0C1A2B; --dica-texto: #FFFFFF; --sombra: rgba(12, 26, 43, .35);
+  --caixa-vidro: #EEF3FA; --caixa-contorno: #2B4A70; --caixa-anel: rgba(12, 26, 43, .09); --caixa-sombra: rgba(12, 26, 43, .08);
+  --caixa-cano: #9AAEC6; --caixa-cano2: #7E93AD; --caixa-marca: #A3B1C3; --caixa-texto: #6B7A90;
+  --caixa-limite: rgba(12, 26, 43, .55); --caixa-limite-t: #44546A;
+  --titulo: Sora, Inter, system-ui, sans-serif;
+  --chega: cubic-bezier(.2, .8, .2, 1);
+}
+[data-tema="escuro"] {
+  color-scheme: dark;
+  --tinta: #E7EEF7; --tinta2: #C9D5E3; --texto2: #A6B6CA; --apagado: #8597AD;
+  --linha: #22354D; --linha2: #1A2A3E; --fundo: #0A1420; --sup: #101D2E; --suave-fundo: #132338;
+  --borda-campo: #2B4260; --seg-fundo: #0C1828; --grade: #1A2A3E;
+  --acao: #4D84FF; --acao-escura: #7EA6FF; --agua: #4D86FF;
+  --realce-fundo: rgba(77, 132, 255, .16); --realce-borda: #3D5F9A; --realce-texto: #A9C4FF;
+  --ok-texto: #5FD9AE; --ok-fundo: rgba(18, 165, 122, .16);
+  --atencao-texto: #FFC867; --atencao-fundo: rgba(245, 165, 36, .15); --atencao-borda: #5C4720;
+  --critico-texto: #FF8E92; --critico-fundo: rgba(229, 72, 77, .17); --critico-borda: #6A2C33; --perigo: #D9454C;
+  --off-fundo: #1C2C42; --off-texto: #93A5BC; --local-fundo: rgba(140, 110, 240, .18); --local-texto: #C9BBFF;
+  --marinho: #060E18; --marinho-texto: #9FB0C6; --marinho-borda: #16263A; --com-nivel: #13294A;
+  --esq1: #16263A; --esq2: #22385A;
+  --dica-fundo: #E7EEF7; --dica-texto: #0B1522; --sombra: rgba(0, 0, 0, .6);
+  --caixa-vidro: #16283E; --caixa-contorno: #8FB3E0; --caixa-anel: rgba(230, 240, 255, .08); --caixa-sombra: rgba(0, 0, 0, .35);
+  --caixa-cano: #5E7491; --caixa-cano2: #4A5E78; --caixa-marca: #4E6280; --caixa-texto: #8597AD;
+  --caixa-limite: rgba(230, 240, 255, .55); --caixa-limite-t: #A6B6CA;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--tinta); background: var(--fundo); -webkit-font-smoothing: antialiased; }
+a { color: var(--acao); }
+a:hover { color: var(--acao-escura); }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--acao) 40%, transparent); outline-offset: 2px; border-radius: 8px; }
+h1, h2, h3 { font-family: var(--titulo); letter-spacing: -0.025em; margin: 0; }
+.ic { width: 18px; height: 18px; flex: none; }
+.vazio { color: var(--apagado); font-size: 14px; }
+
+/* ------------------------------------------------------------ animações: entrada, saída e troca de tela */
+@keyframes chega { from { opacity: 0; transform: translateY(12px); } }
+@keyframes sai { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes entra { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+.entra { animation: entra .5s var(--chega) both; animation-delay: calc(var(--i, 0) * 70ms); }
+/* o tema troca num círculo (tema.js): as duas camadas sem a animação padrão, a nova por cima */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+/* trocar de tela: a anterior some e a nova chega subindo. Entre Painel e Dados o topo fica parado */
+html.trocando-rota::view-transition-old(root) { animation: sai .18s ease both; }
+html.trocando-rota::view-transition-new(root) { animation: chega .4s var(--chega) both; }
+.app-topo { view-transition-name: topo-app; }
+.pagina { view-transition-name: conteudo; }
+::view-transition-old(conteudo) { animation: sai .16s ease both; }
+::view-transition-new(conteudo) { animation: chega .38s var(--chega) both; }
+html.trocando-tema .app-topo, html.trocando-tema .pagina, html.trocando-tema .abas { view-transition-name: none; }
+/* a capa aparece por partes conforme a pessoa rola */
+html.js [data-revela] { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .7s var(--chega); }
+html.js [data-revela].visivel { opacity: 1; transform: none; }
+
+/* ------------------------------------------------------------ skeleton (enquanto os dados chegam) */
+.esq { position: relative; overflow: hidden; background: var(--esq1); border-radius: 10px; color: transparent !important; }
+.esq::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--esq2), transparent); animation: brilho 1.3s ease-in-out infinite; }
+@keyframes brilho { to { transform: translateX(100%); } }
+.esq-linha { height: 14px; border-radius: 7px; }
+
+/* ------------------------------------------------------------ peças */
+.marca { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--tinta); }
+.marca span { font-family: var(--titulo); font-weight: 700; font-size: 21px; letter-spacing: -0.02em; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--borda-campo); background: var(--sup);
+  color: var(--tinta); text-decoration: none; padding: 13px 22px; border-radius: 12px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+.btn:hover { color: var(--tinta); border-color: var(--realce-borda); }
+.btn:active { transform: scale(.98); }
+.btn.primario { background: var(--acao); border-color: transparent; color: #FFFFFF; }
+.btn.primario:hover { background: var(--acao-escura); color: #FFFFFF; }
+.btn.escuro { background: var(--marinho); border-color: transparent; color: #FFFFFF; }
+[data-tema="escuro"] .btn.escuro { background: var(--acao); }
+.btn.escuro:hover { color: #FFFFFF; filter: brightness(1.15); }
+.btn.perigo { background: var(--perigo); border-color: transparent; color: #FFFFFF; }
+.btn.pequeno { padding: 9px 14px; font-size: 14px; border-radius: 10px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.chip { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; padding: 6px 11px; border-radius: 999px; white-space: nowrap; }
+.chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.chip.normal { background: var(--ok-fundo); color: var(--ok-texto); }
+.chip.alerta { background: var(--atencao-fundo); color: var(--atencao-texto); }
+.chip.critico { background: var(--critico-fundo); color: var(--critico-texto); }
+.chip.offline { background: var(--off-fundo); color: var(--off-texto); }
+.chip.local { background: var(--local-fundo); color: var(--local-texto); }
+.seg { display: inline-flex; background: var(--seg-fundo); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: transparent; color: var(--apagado); font-weight: 600; font-size: 14px; padding: 7px 14px; border-radius: 8px; cursor: pointer; transition: background .2s, color .2s; }
+.seg button[aria-pressed="true"] { background: var(--sup); color: var(--tinta); box-shadow: 0 1px 3px rgba(12, 26, 43, .12); }
+.eyebrow { font-size: 13px; font-weight: 700; color: var(--acao); letter-spacing: .08em; text-transform: uppercase; }
+.campo { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; color: var(--tinta2); }
+.campo input { font-weight: 400; font-size: 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--borda-campo); background: var(--sup); color: var(--tinta); }
+input:focus { outline: none; border-color: var(--acao); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acao) 18%, transparent); }
+.cartao { background: var(--sup); border: 1px solid var(--linha); border-radius: 20px; }
+.icone { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--linha); background: var(--sup); display: grid; place-items: center; cursor: pointer; color: var(--texto2); flex: none; }
+.icone:hover { border-color: var(--realce-borda); color: var(--tinta); }
+.icone[aria-pressed="true"] { color: var(--acao); border-color: var(--realce-borda); background: var(--realce-fundo); }
+/* o botão de luz mostra a lua no claro e o sol no escuro */
+.tema-btn .sol { display: none; }
+[data-tema="escuro"] .tema-btn .sol { display: block; }
+[data-tema="escuro"] .tema-btn .lua { display: none; }
+
+/* ------------------------------------------------------------ a caixa d'água desenhada */
+.mar { animation: mar 3.4s linear infinite; }
+.mar.tras { animation-duration: 6s; animation-direction: reverse; }
+@keyframes mar { to { transform: translateX(-100px); } }
+.caixa-svg { display: block; width: 100%; max-width: 280px; margin: 0 auto; }
+.caixa-svg .agua { transition: transform 1.2s var(--chega); }
+.caixa-svg .vidro { fill: var(--caixa-vidro); }
+.caixa-svg .contorno { fill: none; stroke: var(--caixa-contorno); }
+.caixa-svg .aneis { stroke: var(--caixa-anel); }
+.caixa-svg .sombra { fill: var(--caixa-sombra); }
+.caixa-svg .cano { fill: var(--caixa-cano); stroke: var(--caixa-cano); }
+.caixa-svg .cano2 { fill: var(--caixa-cano2); }
+.caixa-svg .marca-l { stroke: var(--caixa-marca); }
+.caixa-svg .marca-t { fill: var(--caixa-texto); }
+.caixa-svg .limite { stroke: var(--caixa-limite); }
+.caixa-svg .limite-t { fill: var(--caixa-limite-t); }
+
+
+/* ------------------------------------------------------------ o envelope da largura, comum às telas */
+.envelope { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+/* ------------------------------------------------------------ celular e movimento reduzido */
+@media (max-width: 720px) {
+  .envelope { padding: 0 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .01s !important; }
+  html.js [data-revela] { opacity: 1; transform: none; }
+}
