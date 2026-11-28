@@ -52,7 +52,10 @@ HISTERESE = 4            # ao subir, só sai do estado 4 pontos acima da divisa 
 URGENTE_MIN_MS = 3000    # envio imediato do estado (ao mudar) no máximo a cada 3 s
 LUZ_TAMPA = 90           # luz (%) acima disso por 3 s = tampa aberta
 UMIDADE_VAZAMENTO = 85   # umidade (%) acima disso = possível vazamento
-PICO_VIBRACAO = 60       # vibração acima disso vira evento
+PICO_VIBRACAO = 60       # vibração acima disso vira evento (se EVENTOS_VIBRACAO)
+EVENTOS_VIBRACAO = False # picos de vibração NÃO viram evento na nuvem: cada evento abre mais uma
+                         # conexão TLS, e mexer na placa (cabos, mesa) gerava vários. A vibração
+                         # continua lida e mostrada (tela Bomba e latest.vibracao).
 PICO_RUIDO = 85          # ruído acima disso vira evento (numa sala com conversa, 70 disparava toda hora)
 INTERVALO_PICO = {"vibracao": 10000, "ruido": 60000}   # no máximo 1 evento por intervalo
 BOMBA = 25               # vibração e ruído acima disso por 2 s = bomba detectada
@@ -309,6 +312,17 @@ def enfileirar_evento(tipo, valor, chave=None):
         _urgente[0] = True
 
 
+def memoria():
+    """'IDF livre/maior bloco | Python livre' em KB (o TLS precisa de ~33 KB num bloco só)."""
+    try:
+        import esp32
+        h = esp32.idf_heap_info(esp32.HEAP_DATA)
+        return "IDF %d/%d KB | MP %d KB" % (sum(x[1] for x in h) // 1024, max(x[2] for x in h) // 1024,
+                                            gc.mem_free() // 1024)
+    except Exception:
+        return "?"
+
+
 def _rede():
     import firebase
     fb = firebase.Firebase(config.FIREBASE_API_KEY, config.FIREBASE_DB_URL,
@@ -317,6 +331,8 @@ def _rede():
     relogio = None          # (horário do servidor em ms, ticks locais naquele instante)
     config_lida = False
     em_execucao = set()     # comandos já entregues ao laço e ainda não confirmados
+    seq = [0]               # contador para ids únicos de eventos e histórico
+    SERVIDOR = {".sv": "timestamp"}
     while True:
         if not wlan.isconnected():
             nuvem["ok"] = False
@@ -333,23 +349,85 @@ def _rede():
                 del fila_reconhecer[:]
                 limite = limite_pendente[0]
                 limite_pendente[0] = None
+            pendentes_ev, pendentes_rec, limite_pend = eventos[:], reconhecer[:], limite
+            with _trava:
                 confirmar = fila_confirmar[:]
                 del fila_confirmar[:]
                 l = dict(leitura)
                 urgente = _urgente[0]
                 _urgente[0] = False
             if not l:
+                with _trava:                  # nada lido ainda: devolve as filas
+                    fila_eventos[:0] = eventos
+                    fila_reconhecer[:0] = reconhecer
+                    if limite is not None and limite_pendente[0] is None:
+                        limite_pendente[0] = limite
                 time.sleep_ms(200)
                 continue
             agora = time.ticks_ms()
             enviou = False
-            desde_estado = time.ticks_diff(agora, t_estado)
-            if (urgente and desde_estado >= URGENTE_MIN_MS) or desde_estado >= ESTADO_MS:
+            # UMA requisição a cada 5 s com o último valor lido e, junto, tudo o que se
+            # acumulou (eventos, histórico, limite, reconhecimentos). Cada requisição abre
+            # uma conexão TLS (~33 KB): menos requisições = menos falta de memória.
+            if time.ticks_diff(agora, t_estado) >= ESTADO_MS:
                 t_estado = agora
-                srv = fb.enviar_estado(l, rssi=wlan.status("rssi"))
+                extras = {}
+                ids_novos = {}
+                consumiu = relogio is not None
+                if consumiu:                   # ids dependem do horário do servidor
+                    agora_srv = relogio[0] + time.ticks_diff(agora, relogio[1])
+                    for n, (tipo, valor, chave) in enumerate(eventos):
+                        eid = "p%013d%02d%03d" % (agora_srv, n, seq[0] % 1000)
+                        seq[0] += 1
+                        extras["events/" + eid] = {"ts": SERVIDOR, "tipo": tipo, "valor": valor,
+                                                   "reconhecido": False}
+                        if chave:
+                            ids_novos[chave] = eid
+                    for chave in reconhecer:
+                        eid = evento_do_alarme.get(chave) or ids_novos.get(chave)
+                        if eid:
+                            extras["events/%s/reconhecido" % eid] = True
+                            extras["events/%s/reconhecidoEm" % eid] = SERVIDOR
+                    if limite is not None:
+                        extras["config"] = {"limite": limite[0], "atualizadoEm": SERVIDOR,
+                                            "origem": limite[1]}
+                    if time.ticks_diff(agora, t_hist) >= HISTORICO_MS and \
+                            l.get("temperatura") is not None and l.get("umidade") is not None:
+                        t_hist = agora
+                        ponto = {k: l.get(k) for k in ("nivel", "temperatura", "umidade", "luz", "som", "vibracao")}
+                        ponto["ts"] = SERVIDOR
+                        extras["history/p%013d%03d" % (agora_srv, seq[0] % 1000)] = ponto
+                        seq[0] += 1
+                    eventos, reconhecer, limite = [], [], None   # todos foram para o pacote
+                try:
+                    srv = fb.enviar_estado(l, rssi=wlan.status("rssi"), extras=extras)
+                except Exception:
+                    # o pacote não subiu: devolve o que ia nele para a próxima rodada
+                    with _trava:
+                        fila_eventos[:0] = [e for e in pendentes_ev]
+                        fila_reconhecer[:0] = pendentes_rec
+                        if limite_pend is not None and limite_pendente[0] is None:
+                            limite_pendente[0] = limite_pend
+                    raise
+                evento_do_alarme.update(ids_novos)
+                if not consumiu:
+                    # 1º envio (sem o horário do servidor ainda): as filas vão no próximo
+                    with _trava:
+                        fila_eventos[:0] = eventos
+                        fila_reconhecer[:0] = reconhecer
+                        if limite is not None and limite_pendente[0] is None:
+                            limite_pendente[0] = limite
                 if isinstance(srv, int):
                     relogio = (srv, time.ticks_ms())
                 enviou = True
+                nuvem["ultimo_ms"] = time.ticks_ms()
+            else:
+                # sem envio nesta rodada: devolve as filas para o próximo pacote
+                with _trava:
+                    fila_eventos[:0] = eventos
+                    fila_reconhecer[:0] = reconhecer
+                    if limite is not None and limite_pendente[0] is None:
+                        limite_pendente[0] = limite
             if not config_lida:
                 # no boot, volta com o último limite configurado (placa ou dashboard)
                 lim = fb.ler_config().get("limite")
@@ -361,12 +439,21 @@ def _rede():
                     fb.confirmar(cid, estado)
                     em_execucao.discard(cid)
                     print("Comando %s: %s" % (cid, estado))
+                except firebase.ErroFirebase as e:
+                    if e.status in (401, 403):
+                        # as regras só aceitam confirmar comando pendente: se recusou, uma
+                        # tentativa anterior já gravou (a resposta é que se perdeu). Descarta.
+                        em_execucao.discard(cid)
+                        print("Comando %s: ja confirmado (%d)" % (cid, e.status))
+                        continue
+                    with _trava:
+                        fila_confirmar[:0] = confirmar[i:]
+                    raise
                 except Exception:
                     with _trava:
                         fila_confirmar[:0] = confirmar[i:]
                     raise
-            # comandos só nas rodadas em que o estado não foi enviado: cada requisição leva
-            # 1-3 s, e o estado tem prioridade (o latest chega mais perto dos 5 s)
+            # comandos só nas rodadas em que o estado não foi enviado
             if not enviou and time.ticks_diff(agora, t_cmd) >= COMANDOS_MS:
                 t_cmd = agora
                 pendentes = fb.comandos_pendentes()
@@ -377,53 +464,26 @@ def _rede():
                     cmd = pendentes[cid]
                     criado = cmd.get("criadoEm")
                     if agora_srv is not None and isinstance(criado, int) and agora_srv - criado > COMANDO_VENCE_MS:
-                        fb.confirmar(cid, "vencido")
+                        try:
+                            fb.confirmar(cid, "vencido")
+                        except firebase.ErroFirebase:
+                            pass
                         print("Comando %s: vencido (%s)" % (cid, cmd.get("tipo")))
                         continue
                     em_execucao.add(cid)
                     with _trava:
                         fila_comandos.append((cid, cmd.get("tipo"), cmd.get("valor")))
-            for i, (tipo, valor, chave) in enumerate(eventos):
-                try:
-                    eid = fb.registrar_evento(tipo, valor)
-                    if chave:
-                        evento_do_alarme[chave] = eid
-                except Exception:
-                    with _trava:
-                        fila_eventos[:0] = eventos[i:]
-                    raise
-            for i, chave in enumerate(reconhecer):
-                eid = evento_do_alarme.get(chave)
-                if eid:
-                    try:
-                        fb.reconhecer_evento(eid)
-                    except Exception:
-                        with _trava:
-                            fila_reconhecer[:0] = reconhecer[i:]
-                        raise
-            if limite is not None:
-                try:
-                    fb.gravar_limite(limite[0], limite[1])
-                except Exception:
-                    with _trava:
-                        if limite_pendente[0] is None:
-                            limite_pendente[0] = limite
-                    raise
-            if time.ticks_diff(agora, t_hist) >= HISTORICO_MS:
-                t_hist = agora
-                if l.get("temperatura") is not None and l.get("umidade") is not None:
-                    fb.gravar_historico({k: l.get(k) for k in
-                                         ("nivel", "temperatura", "umidade", "luz", "som", "vibracao")})
-                    enviou = True
             if enviou:
                 nuvem["ultimo_ms"] = time.ticks_ms()
             if not nuvem["ok"]:
-                print("Nuvem: ok (%s)" % TORRE)
+                print("Nuvem: ok (%s) | %s" % (TORRE, memoria()))
+            elif enviou and time.ticks_diff(time.ticks_ms(), nuvem.get("t_mem", 0)) >= 30000:
+                nuvem["t_mem"] = time.ticks_ms()
+                print("Nuvem: ok | %s" % memoria())
             nuvem["ok"], nuvem["erro"], nuvem["falha_desde"] = True, None, None
             time.sleep_ms(100)
         except Exception as e:
-            if nuvem["ok"] or nuvem["erro"] != str(e):
-                print("Nuvem: falha:", e)
+            print("Nuvem: falha: %s | %s" % (e, memoria()))
             nuvem["ok"], nuvem["erro"] = False, str(e)
             if nuvem["falha_desde"] is None:
                 nuvem["falha_desde"] = time.ticks_ms()
@@ -794,6 +854,8 @@ def principal():
         # fundo ainda está sendo aprendido.
         aquecido = time.ticks_diff(agora, t_boot) >= 15000
         for nome, valor, pico in (("vibracao", v, PICO_VIBRACAO), ("ruido", r, PICO_RUIDO)):
+            if nome == "vibracao" and not EVENTOS_VIBRACAO:
+                continue
             if aquecido and valor >= pico and time.ticks_diff(agora, t_pico[nome]) >= INTERVALO_PICO[nome]:
                 t_pico[nome] = agora
                 enfileirar_evento(nome, valor)
