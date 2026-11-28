@@ -8,7 +8,10 @@
 # depois (ENOMEM); com os .mpy prontos, a placa só carrega o código.
 set -euo pipefail
 cd "$(dirname "$0")/src"
-PORTA="${1:-auto}"
+# a porta é obrigatória: com "auto", o mpremote escolhe sozinho uma placa conectada, e uma
+# placa pode acabar gravada com o config.py da outra torre
+PORTA="${1:-}"
+[ -n "$PORTA" ] || { echo "Informe a porta: firmware/gravar.sh /dev/cu.usbserial-XXXX (lista: mpremote connect list)"; exit 1; }
 MODULOS=(app apds9960 vibracao_som firebase)
 
 [ -f config.py ] || { echo "Falta firmware/src/config.py (copie de config.example.py)"; exit 1; }

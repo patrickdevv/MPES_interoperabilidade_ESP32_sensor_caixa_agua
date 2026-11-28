@@ -26,7 +26,8 @@ def carregar(**extras):
 
 class EstadoDoNivel(unittest.TestCase):
     def setUp(self):
-        self.estado_de = carregar()["estado_de"]
+        ns = carregar()
+        self.estado_de, self.h = ns["estado_de"], ns["HISTERESE"]
 
     def test_primeira_leitura_vai_direto_ao_estado(self):
         self.assertEqual(self.estado_de(10, None, 30), "critico")
@@ -37,11 +38,12 @@ class EstadoDoNivel(unittest.TestCase):
         self.assertEqual(self.estado_de(55, "normal", 30), "alerta")   # limite + 25 já é atenção
         self.assertEqual(self.estado_de(30, "alerta", 30), "critico")  # o limite já é crítico
 
-    def test_subindo_so_sai_2_pontos_acima_da_divisa(self):
-        self.assertEqual(self.estado_de(31, "critico", 30), "critico")
-        self.assertEqual(self.estado_de(32, "critico", 30), "alerta")
-        self.assertEqual(self.estado_de(56, "alerta", 30), "alerta")
-        self.assertEqual(self.estado_de(57, "alerta", 30), "normal")
+    def test_subindo_so_sai_histerese_pontos_acima_da_divisa(self):
+        h = self.h
+        self.assertEqual(self.estado_de(30 + h - 1, "critico", 30), "critico")
+        self.assertEqual(self.estado_de(30 + h, "critico", 30), "alerta")
+        self.assertEqual(self.estado_de(55 + h - 1, "alerta", 30), "alerta")
+        self.assertEqual(self.estado_de(55 + h, "alerta", 30), "normal")
 
     def test_subindo_de_uma_vez_pula_a_atencao(self):
         self.assertEqual(self.estado_de(90, "critico", 30), "normal")
@@ -49,15 +51,17 @@ class EstadoDoNivel(unittest.TestCase):
 
 class BarGraph(unittest.TestCase):
     def setUp(self):
-        self.leds = carregar()["leds_barra"]
+        ns = carregar()
+        self.leds, self.h = ns["leds_barra"], ns["HISTERESE"]
 
     def test_um_led_por_faixa_de_25(self):
         for pct, n in ((0, 1), (25, 1), (26, 2), (50, 2), (51, 3), (75, 3), (76, 4), (100, 4)):
             self.assertEqual(self.leds(pct, None), n, pct)
 
-    def test_subindo_acende_so_2_pontos_acima_e_descendo_apaga_na_hora(self):
-        self.assertEqual(self.leds(26, 1), 1)
-        self.assertEqual(self.leds(27, 1), 2)
+    def test_subindo_acende_so_histerese_pontos_acima_e_descendo_apaga_na_hora(self):
+        h = self.h
+        self.assertEqual(self.leds(25 + h - 1, 1), 1)
+        self.assertEqual(self.leds(25 + h, 1), 2)
         self.assertEqual(self.leds(25, 2), 1)
 
 

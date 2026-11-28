@@ -4,12 +4,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+## [1.0.0] - 2026-11-28
+
+Sprint 4, comandos, alarmes e fechamento.
+
 ### Adicionado
+- A placa executa os comandos do dashboard e confirma cada um (RF08, RF09): busca os pendentes a cada 5 s, executa e marca como `executado` com o horário do servidor; um pendente há mais de 10 min vira `vencido` sem executar, então nada se repete depois de reiniciar. Comandos: `limite` (aplica e grava `config/limite`), `mensagem` (OLED por 10 s), `reconhecer` (alarmes ativos) e `bomba` (relé D33, estado real em `latest.bombaLigada`).
+- No boot, a placa volta com o último limite de `config/limite`.
+- Seletor de rede na tela Conexão: AUTO, só o Wi-Fi do local ou só o hotspot, gravado na placa.
+- Recuperação automática da conexão: reconexão do Wi-Fi após 60 s sem envio, watchdog de hardware de 60 s e reinício após 2,5 min sem envio.
+- Tabela de testes (`docs/testes.md`) e README com instalação, configuração, uso e limitações.
 - App instalável (PWA): `dashboard/manifest.webmanifest`, ícones da gota em `dashboard/icones/` (192, 512, maskable e o do iPhone) e o `dashboard/sw.js`, que guarda só a casca do sistema (HTML, CSS, JS, ícones e fontes) e nunca as chamadas do Firebase. A página abre mesmo sem rede, e os dados continuam vindo só do banco. Na capa, o botão "Instalar app" aparece quando o navegador oferece a instalação, e no iPhone mostra como adicionar à Tela de Início.
 - Testes das regras do firmware (`testes/test_firmware.py`, com `python3 -m unittest discover testes`): o estado com a histerese, o bar graph e os alarmes, lidos do próprio `app.py`, sem a placa. O teste das regras de acesso do banco (`firebase/testar_regras.py`) passa a rodar no emulador local, e o banco real só com `--producao`.
 - Na capa, o bloco "Especificação do protótipo", com o PDF para baixar (`dashboard/docs/nivel-especificacao-v1.4.pdf`), e o link "Especificação" no menu.
 
 ### Alterado
+- O envio do estado tem prioridade sobre a busca de comandos; o envio imediato ao mudar de estado fica limitado a 1 a cada 3 s; histerese de 4 pontos.
+- Potência do Wi-Fi em 13 dBm, DNS guardado por 10 min e coleta de lixo antes de cada rodada de rede.
+- `firmware/gravar.sh` exige a porta da placa.
 - Celular: o topo do sistema vira uma barra só de 56 px (gota, online, tema, som, conta e sair), e Painel e Dados vão para uma barra de navegação embaixo, como num app. Os títulos, os indicadores, os filtros (as torres rolam de lado), o gráfico e a tabela foram ajustados para 360 a 390 px, sem rolagem lateral. No computador, nada muda.
 - Celular: na capa, o menu fica só com o tema, o instalar e o Entrar, e o herói, as seções e o rodapé ganham tamanhos e espaços de celular. No login, a vitrine das caixas sai, e o formulário vem logo.
 - `firebase.json`: `sw.js` e o manifest com `Cache-Control: no-cache`, para uma versão nova chegar logo.
@@ -26,6 +38,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 ### Removido
 - O servidor local da v0.1.0 (`servidor/`) e o contrato da API dele (`contrato/openapi.yaml`). O firmware grava direto no Firebase desde a v0.3.0, e nada mais chamava os dois.
 - No sistema web, os nomes de evento e de estado do protocolo antigo, que nenhuma versão da placa ou do simulador manda, e o palpite da bomba pela vibração, já que a placa sempre manda `bombaLigada`.
+
+### Limitações conhecidas
+- A conexão TLS por requisição deixa a placa perto do limite de memória: às vezes uma requisição falha ou trava, e a torre fica offline até a recuperação automática (até ~2,5 min).
+- O intervalo real entre atualizações fica entre 5 e 10 s.
+- Os comandos ainda precisam ser confirmados com as placas na demonstração (ver `docs/testes.md`).
+- A direção dos gestos e os limiares de vibração, ruído e proximidade foram calibrados só por observação.
+- Firmware em MicroPython, e não em PlatformIO.
+
 
 ## [0.4.0] - 2026-11-28
 
