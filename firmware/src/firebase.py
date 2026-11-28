@@ -86,7 +86,8 @@ class Firebase:
     # ------------------------------------------------------------ banco
     def _pedir(self, metodo, caminho, dados=None, consulta=""):
         self._garantir_login()
-        url = "%s/devices/%s/%s.json?auth=%s%s" % (self.db, self.torre, caminho, self.token, consulta)
+        base = "%s/devices/%s" % (self.db, self.torre) + ("/" + caminho if caminho else "")
+        url = "%s.json?auth=%s%s" % (base, self.token, consulta)
         corpo = json.dumps(dados) if dados is not None else None
         r = requests.request(metodo, url, data=corpo, headers={"Content-Type": "application/json"},
                              timeout=self.timeout)
@@ -100,10 +101,14 @@ class Firebase:
             r.close()
 
     def enviar_estado(self, ultimas, rssi=None):
-        """Estado atual (a cada 5 s). `ultimas` precisa de nivel, limite e estado."""
-        self._pedir("PUT", "latest", ultimas)
-        self._pedir("PUT", "status", {"online": True, "vistoPorUltimo": AGORA_SERVIDOR,
-                                      "versaoFirmware": VERSAO_FIRMWARE, "rssi": rssi})
+        """Estado atual (a cada 5 s). `ultimas` precisa de nivel, limite e estado.
+        latest e status vão numa requisição só (atualização de vários caminhos; as regras
+        valem para cada caminho): numa rede lenta, cada requisição HTTPS leva segundos."""
+        self._pedir("PATCH", "", {
+            "latest": ultimas,
+            "status": {"online": True, "vistoPorUltimo": AGORA_SERVIDOR,
+                       "versaoFirmware": VERSAO_FIRMWARE, "rssi": rssi},
+        })
 
     def gravar_historico(self, leitura):
         """Um ponto do histórico (a cada 30 s). Precisa de nivel, temperatura e umidade."""
