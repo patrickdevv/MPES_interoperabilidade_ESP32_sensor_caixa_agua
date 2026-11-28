@@ -53,7 +53,7 @@ function cartaoTorre(c, ordem) {
 
 function medidas(l) {
   const tampaAberta = l.tampaAberta ?? (Array.isArray(l.alarmes) && l.alarmes.includes("tampa") ? true : l.luz != null ? l.luz >= 50 : null);
-  const bomba = l.bombaLigada ?? (l.vibracao != null ? l.vibracao >= 40 : null);
+  const bomba = l.bombaLigada;
   return [
     ["Temperatura", l.temperatura == null ? "--" : `${num(l.temperatura, 1)} °C`, false],
     ["Umidade", l.umidade == null ? "--" : `${Math.round(l.umidade)}%`, l.umidade >= 85],
@@ -144,11 +144,10 @@ function comandos(lista, ctx) {
 
 // ------------------------------------------------------------ Dados
 const EVENTOS = {
-  nivel_critico: ["Nível crítico", "#E5484D"], critico_inicio: ["Nível crítico", "#E5484D"],
-  nivel_alerta: ["Nível de atenção", "#F5A524"], alerta_inicio: ["Nível de atenção", "#F5A524"],
-  normalizado: ["Voltou ao normal", "#12A57A"], nivel_normal: ["Voltou ao normal", "#12A57A"], critico_fim: ["Saiu do crítico", "#12A57A"],
+  nivel_critico: ["Nível crítico", "#E5484D"], nivel_alerta: ["Nível de atenção", "#F5A524"],
+  normalizado: ["Voltou ao normal", "#12A57A"],
   tampa_aberta: ["Tampa aberta", "#E5484D"], vazamento: ["Possível vazamento", "#E5484D"],
-  bomba_ligada: ["Bomba ligou", "#4D84FF"], bomba_desligada: ["Bomba desligou", "#4D84FF"],
+  bomba_ligada: ["Bomba ligou", "#4D84FF"],
   vibracao: ["Vibração forte", "#F5A524"], ruido: ["Ruído alto", "#F5A524"],
 };
 const METRICAS = {

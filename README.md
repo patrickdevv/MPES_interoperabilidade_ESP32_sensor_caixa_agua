@@ -25,46 +25,19 @@ A rede roda numa thread separada: sem internet, o LED, os bipes, o bar graph e o
 continuam, e o Wi-Fi reconecta sozinho. O rodapé do display mostra `nuvem ok`, `sem nuvem`
 ou `sem wi-fi`.
 
-### Protótipo anterior: servidor local (até a v0.1.0)
-
-O servidor Python e o dashboard abaixo eram a arquitetura antes do Firebase e saem do
-repositório quando o dashboard do Firebase entrar (v0.4.0). O firmware atual não envia mais
-para eles.
-
-```bash
-python3 servidor/servidor.py      # dashboard em http://localhost:8091
-```
-
 ### Várias caixas
 Cada placa é uma caixa d'água, identificada pelo `DISPOSITIVO_ID` do seu `config.py`
 (ex.: `caixa-01`, `caixa-02`). Para adicionar outra, grave o mesmo `main.py` em outra placa com um
 `config.py` de ID diferente; ela aparece no dashboard automaticamente na primeira leitura.
 Cada caixa tem seu próprio status online/offline e alerta crítico.
 
-### Dashboard
-- Um cartão por caixa d'água, com ondas e bolhas; o nível acompanha o slider com animação.
-- **Nível de alerta (26–50%)**: os mesmos efeitos do crítico, em amarelo (água amarela pulsando,
-  faixa "NÍVEL DE ALERTA — 50%", luz na tampa, halo, tremor ao entrar), sem som.
-- **Nível crítico (0–25%)**: água fica vermelha e pulsa, faixa "NÍVEL CRÍTICO" piscando, luz de
-  alerta na tampa, caixa treme ao entrar no crítico, halo e vinheta vermelhos, torneira gotejando,
-  bar graph virtual piscando, título da aba com ⚠. Botão "Som do alarme" toca 3 bipes no navegador.
-- **Ambiente** em cada cartão (entre o status e a caixa): temperatura do HTU21D da placa (°C; ícone
-  azul < 18 °C, verde < 28 °C, laranja < 35 °C, vermelho acima) e luminosidade do APDS-9960. A luz é
-  um % **relativo** em escala logarítmica do canal "clear" do sensor (não é lux calibrado):
-  < 35% escuro, < 60% pouca luz, < 85% iluminado, acima disso muito claro. A placa também envia o
-  valor bruto (`luz_bruta`) e lê os dois sensores a cada 2 s.
-- Contadores no topo (caixas, online, críticas), histórico dos últimos 10 minutos com uma linha
-  por caixa e log de alertas indicando qual caixa entrou/saiu do nível crítico.
-
 | Caminho | Conteúdo |
 |---|---|
-| `contrato/openapi.yaml` | Contrato da API (também em `/openapi.yaml`) |
-| `servidor/servidor.py` | Servidor HTTP + SSE, só biblioteca padrão do Python |
-| `servidor/dashboard.html` | Dashboard |
 | `firmware/src/main.py` | Firmware da placa |
 | `firmware/src/firebase.py` | Cliente do Firebase da placa (login, estado, histórico, eventos, comandos) |
 | `firmware/src/config.example.py` | Modelo do `config.py` (Wi-Fi, torre e conta da placa no Firebase) |
 | `firebase/` | Regras de acesso do banco e o teste delas |
+| `dashboard/` | Sistema web da Nível (capa, login, Painel e Dados), publicado no Firebase Hosting |
 
 | Nível (slider) | Bar graph | LED RGB | Buzzer |
 |---|---|---|---|
