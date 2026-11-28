@@ -1,0 +1,65 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "acesso": {
+      ".read": "auth != null && root.child('acesso/admins').child(auth.uid).val() === true",
+      "placas": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "devices": {
+      ".read": "auth != null && root.child('acesso/admins').child(auth.uid).val() === true",
+      "$torre": {
+        ".read": "auth != null && root.child('acesso/placas').child(auth.uid).val() === $torre",
+        "status": {
+          ".write": "auth != null && root.child('acesso/placas').child(auth.uid).val() === $torre",
+          ".validate": "newData.hasChildren(['online', 'vistoPorUltimo'])"
+        },
+        "latest": {
+          ".write": "auth != null && root.child('acesso/placas').child(auth.uid).val() === $torre",
+          ".validate": "newData.hasChildren(['nivel', 'limite', 'estado'])"
+        },
+        "history": {
+          ".indexOn": ["ts"],
+          "$id": {
+            ".write": "auth != null && root.child('acesso/placas').child(auth.uid).val() === $torre && !data.exists()",
+            ".validate": "newData.hasChildren(['ts', 'nivel', 'temperatura', 'umidade'])"
+          }
+        },
+        "events": {
+          ".indexOn": ["ts"],
+          "$id": {
+            ".write": "auth != null && root.child('acesso/placas').child(auth.uid).val() === $torre",
+            ".validate": "newData.hasChildren(['ts', 'tipo'])"
+          }
+        },
+        "commands": {
+          ".indexOn": ["estado", "criadoEm"],
+          "$id": {
+            ".write": "auth != null && ((root.child('acesso/admins').child(auth.uid).val() === true && !data.exists()) || (root.child('acesso/placas').child(auth.uid).val() === $torre && data.exists() && data.child('estado').val() === 'pendente'))",
+            ".validate": "newData.hasChildren(['tipo', 'valor', 'criadoEm', 'estado'])",
+            "tipo": {
+              ".validate": "(!data.exists() && (newData.val() === 'limite' || newData.val() === 'mensagem' || newData.val() === 'reconhecer' || newData.val() === 'bomba')) || newData.val() === data.val()"
+            },
+            "valor": {
+              ".validate": "!data.exists() || newData.val() === data.val()"
+            },
+            "estado": {
+              ".validate": "(!data.exists() && newData.val() === 'pendente') || (data.val() === 'pendente' && (newData.val() === 'executado' || newData.val() === 'vencido'))"
+            }
+          }
+        },
+        "config": {
+          ".write": "auth != null && (root.child('acesso/admins').child(auth.uid).val() === true || root.child('acesso/placas').child(auth.uid).val() === $torre)",
+          ".validate": "newData.hasChildren(['limite', 'atualizadoEm', 'origem'])",
+          "limite": {
+            ".validate": "newData.isNumber() && newData.val() >= 10 && newData.val() <= 60"
+          }
+        }
+      }
+    }
+  }
+}
