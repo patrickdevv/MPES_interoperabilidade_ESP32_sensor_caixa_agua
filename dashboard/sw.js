@@ -4,7 +4,7 @@
 // inteiro (nunca o HTML novo com o JS velho) sem trocar nada aqui. Mudar o nome do CACHE só apaga o cache antigo.
 const CACHE = "nivel-casca-v2";
 const CASCA = [
-  "./", "index.html", "estilo.css", "tema.js", "app.js", "visual.js", "telas.js", "banco.js", "regras.js", "config.js",
+  "./", "index.html", "base.css", "capa.css", "sistema.css", "tema.js", "app.js", "visual.js", "telas.js", "banco.js", "regras.js", "config.js",
   "manifest.webmanifest", "icones/icone-192.png", "icones/icone-512.png", "icones/apple-touch-icon.png",
 ];
 // de fora da casa, só bibliotecas e fontes com a versão no endereço (nada de dado), que podem vir do cache

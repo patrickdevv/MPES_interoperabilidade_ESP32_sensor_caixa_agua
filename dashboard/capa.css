@@ -1,0 +1,155 @@
+/* Nível · a capa pública e o login. Vem depois do base.css */
+
+/* ------------------------------------------------------------ capa */
+.topo-capa { background: var(--sup); border-bottom: 1px solid var(--linha); position: sticky; top: 0; z-index: 10; }
+.topo-capa .envelope { padding-top: 14px; padding-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.topo-capa nav { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; font-weight: 500; }
+.topo-capa nav a:not(.btn) { color: var(--texto2); text-decoration: none; }
+.topo-capa nav a:not(.btn):hover { color: var(--tinta); }
+.heroi { display: flex; flex-wrap: wrap; gap: 56px; align-items: center; padding-top: 80px; padding-bottom: 96px; }
+.heroi > div { flex: 1 1 460px; min-width: 0; }
+.heroi h1 { font-size: clamp(40px, 5vw, 60px); line-height: 1.05; letter-spacing: -0.035em; margin: 20px 0; }
+.heroi p { font-size: 19px; line-height: 1.6; color: var(--texto2); margin: 0; max-width: 540px; }
+.heroi > div:first-child > * { animation: chega .7s var(--chega) both; }
+.heroi > div:first-child > :nth-child(2) { animation-delay: .08s; }
+.heroi > div:first-child > :nth-child(3) { animation-delay: .16s; }
+.heroi > div:first-child > :nth-child(4) { animation-delay: .24s; }
+.heroi > div:last-child { animation: entra .9s var(--chega) .2s both; }
+.selo { display: inline-flex; align-items: center; gap: 8px; background: var(--realce-fundo); color: var(--realce-texto); font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 999px; }
+.selo i { width: 8px; height: 8px; border-radius: 50%; background: var(--acao); }
+.acoes { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+.vitrine { padding: 24px; box-shadow: 0 30px 60px -30px var(--sombra); position: relative; }
+.vitrine-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.vitrine-topo small { display: block; color: var(--apagado); font-size: 13px; }
+.vitrine-topo strong { font-family: var(--titulo); font-size: 18px; }
+.vitrine-caixas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.vitrine-caixas > div { background: var(--fundo); border-radius: 16px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.vitrine-caixas b { font-size: 13px; color: var(--texto2); }
+.vitrine-caixas strong { font-family: var(--titulo); font-size: 26px; letter-spacing: -0.02em; }
+.aviso-flutuante { position: absolute; left: -24px; bottom: -26px; background: var(--sup); border: 1px solid var(--critico-borda); border-radius: 14px; padding: 12px 14px;
+  display: flex; gap: 10px; align-items: center; box-shadow: 0 20px 40px -24px var(--sombra); font-size: 13px; animation: entra .6s var(--chega) .9s both; }
+.aviso-flutuante span { color: var(--apagado); }
+.secao { padding-top: 96px; padding-bottom: 96px; display: flex; flex-direction: column; gap: 40px; }
+.faixa-branca { background: var(--sup); border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); }
+.preguica { content-visibility: auto; contain-intrinsic-size: auto 760px; }
+.secao h2 { font-size: 40px; line-height: 1.15; letter-spacing: -0.03em; }
+.cabeca { display: flex; flex-direction: column; gap: 14px; max-width: 780px; }
+.cabeca p { margin: 0; font-size: 18px; line-height: 1.7; color: var(--texto2); }
+.grade-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.grade-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.lista-ponto { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; font-size: 16px; line-height: 1.55; }
+.lista-ponto li { display: flex; gap: 12px; }
+.lista-ponto li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 8px; background: var(--critico); }
+.com-nivel { background: var(--com-nivel); color: #DCE6F5; border-color: transparent; }
+.com-nivel .lista-ponto li::before { background: var(--agua); }
+.bloco { padding: 30px; display: flex; flex-direction: column; gap: 18px; }
+.bloco.suave { background: var(--suave-fundo); }
+.bloco h3 { font-size: 21px; }
+.bloco p { margin: 0; color: var(--texto2); line-height: 1.6; }
+.passo { font-family: var(--titulo); font-weight: 700; color: var(--acao); }
+.promessa { font-family: var(--titulo); font-size: 28px; line-height: 1.3; letter-spacing: -0.02em; font-weight: 600; max-width: 860px; margin: 0; }
+.promessa span { color: var(--acao); }
+.chamada { background: var(--marinho); color: #FFFFFF; }
+.chamada .envelope { padding-top: 80px; padding-bottom: 80px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center; justify-content: space-between; }
+.chamada h2 { font-size: 38px; line-height: 1.15; }
+.chamada p { color: var(--marinho-texto); font-size: 17px; margin: 12px 0 0; }
+/* a especificação em PDF, para baixar */
+.documentos { padding-bottom: 96px; }
+.doc { padding: 28px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
+.doc-icone { flex: none; width: 64px; height: 64px; border-radius: 18px; background: var(--realce-fundo); color: var(--acao); display: grid; place-items: center; }
+.doc-icone svg { width: 32px; height: 32px; }
+.doc-texto { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.doc-texto h2 { font-size: 26px; line-height: 1.2; letter-spacing: -0.025em; }
+.doc-texto p { margin: 0; color: var(--texto2); line-height: 1.6; }
+/* instalar o app: o botão só aparece quando o navegador oferece a instalação (ou no iPhone, com a dica) */
+.instalar .ic { width: 17px; height: 17px; }
+.dica-ios { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; max-width: 420px; margin: 0 auto;
+  background: var(--sup); border: 1px solid var(--linha); border-radius: 18px; padding: 16px 18px; box-shadow: 0 24px 50px -20px var(--sombra);
+  display: grid; gap: 6px; animation: toast-chega .35s var(--chega) both; }
+.dica-ios p { margin: 0 0 6px; color: var(--texto2); font-size: 14px; line-height: 1.5; }
+.dica-ios .btn { justify-self: end; }
+.rodape { background: var(--marinho); border-top: 1px solid var(--marinho-borda); color: var(--marinho-texto); font-size: 14px; }
+.rodape .envelope { padding-top: 28px; padding-bottom: 28px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; }
+
+/* ------------------------------------------------------------ login */
+.login { min-height: 100vh; display: flex; flex-wrap: wrap; background: var(--fundo); }
+.login-lado { flex: 1 1 480px; background: var(--marinho); color: #FFFFFF; padding: 48px 56px; display: flex; flex-direction: column; justify-content: space-between; gap: 48px; }
+.login-lado .marca { color: #FFFFFF; }
+.login-lado h1 { font-size: 44px; line-height: 1.1; letter-spacing: -0.03em; max-width: 460px; }
+.login-lado p { color: var(--marinho-texto); line-height: 1.6; max-width: 460px; }
+.login-lado small { color: #7F90A6; }
+.login-lado > div > * { animation: chega .7s var(--chega) both; }
+.login-lado > div > :nth-child(2) { animation-delay: .1s; }
+.login-lado > div > :nth-child(3) { animation-delay: .2s; }
+.barras { display: flex; gap: 14px; align-items: flex-end; margin: 28px 0; }
+.barras div { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #A3B1C3; font-size: 12px; }
+.barras svg { width: 76px; height: auto; max-width: none; }
+.login-form { flex: 1 1 480px; display: flex; align-items: center; justify-content: center; padding: 48px 24px; position: relative; }
+.login-form form { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 20px; animation: entra .6s var(--chega) .1s both; }
+.login-form h2 { font-size: 30px; }
+.login-form .tema-btn { position: absolute; top: 20px; right: 24px; }
+#seloLocalLogin { align-self: flex-start; }
+.erro { min-height: 20px; color: var(--critico-texto); font-size: 14px; font-weight: 600; margin: 0; }
+.nota { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--sup); border: 1px solid var(--linha); font-size: 14px; color: var(--texto2); }
+.carregando-btn { position: relative; color: transparent !important; pointer-events: none; }
+.carregando-btn::after { content: ""; position: absolute; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .45);
+  border-top-color: #FFFFFF; animation: gira .7s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+
+/* ------------------------------------------------------------ telas menores */
+@media (max-width: 900px) {
+  .grade-2, .grade-3 { grid-template-columns: minmax(0, 1fr); }
+  .aviso-flutuante { position: static; margin-top: 16px; }
+  .login-lado { padding: 32px 24px; }
+}
+
+/* ------------------------------------------------------------ celular */
+@media (max-width: 720px) {
+  /* capa */
+  .topo-capa .envelope { flex-wrap: nowrap; padding-top: 10px; padding-bottom: 10px; gap: 10px; }
+  .topo-capa nav { gap: 8px; flex-wrap: nowrap; }
+  .topo-capa nav a:not(.btn) { display: none; }
+  .instalar { width: 40px; height: 40px; padding: 0; }
+  .instalar span { display: none; }
+  .heroi { gap: 40px; padding-top: 36px; padding-bottom: 56px; }
+  .heroi h1 { font-size: 38px; margin: 16px 0 14px; }
+  .heroi p { font-size: 17px; }
+  .selo { font-size: 12px; padding: 6px 11px; }
+  .acoes { margin-top: 24px; gap: 10px; }
+  .acoes .btn { flex: 1 1 auto; padding: 13px 16px; white-space: nowrap; }
+  .vitrine { padding: 16px; border-radius: 18px; }
+  .vitrine-topo { margin-bottom: 14px; gap: 10px; }
+  .vitrine-topo strong { font-size: 16px; }
+  .vitrine-caixas { gap: 8px; }
+  .vitrine-caixas > div { padding: 10px 6px; border-radius: 12px; }
+  .vitrine-caixas strong { font-size: 22px; }
+  .secao { padding-top: 56px; padding-bottom: 56px; gap: 28px; }
+  .secao h2, .chamada h2 { font-size: 28px; line-height: 1.18; }
+  .cabeca p { font-size: 16px; line-height: 1.65; }
+  .grade-2, .grade-3 { gap: 14px; }
+  .bloco { padding: 22px; gap: 14px; border-radius: 18px; }
+  .bloco h3 { font-size: 19px; }
+  .lista-ponto { font-size: 15px; gap: 12px; }
+  .promessa { font-size: 22px; }
+  .documentos { padding-bottom: 56px; }
+  .doc { padding: 22px; gap: 16px; border-radius: 18px; }
+  .doc-icone { width: 52px; height: 52px; border-radius: 14px; }
+  .doc-icone svg { width: 26px; height: 26px; }
+  .doc-texto { flex-basis: 100%; }
+  .doc-texto h2 { font-size: 22px; }
+  .doc .btn { width: 100%; }
+  .chamada .envelope { padding-top: 56px; padding-bottom: 56px; gap: 24px; }
+  .chamada .acoes { width: 100%; }
+  .rodape .envelope { flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 24px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+  /* login: no celular o formulário vem logo, sem a vitrine das caixas */
+  .login-lado { flex-basis: 100%; padding: 24px 18px 28px; gap: 20px; }
+  .login-lado h1 { font-size: 28px; }
+  .login-lado .barras, .login-lado p { display: none; }
+  .login-form { flex-basis: 100%; padding: 28px 18px calc(32px + env(safe-area-inset-bottom)); align-items: flex-start; }
+  .login-form h2 { font-size: 26px; }
+  .login-form .tema-btn { top: 22px; right: 18px; }
+}
+@media (max-width: 420px) {
+  .heroi h1 { font-size: 34px; }
+}
