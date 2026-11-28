@@ -25,7 +25,7 @@ Uma administradora de condomínios acompanha de longe o nível da caixa d'água 
 | `dashboard/` | Sistema web: capa, login, painel em tempo real, dados, gráficos e comandos |
 | `firebase/` | Regras de acesso do banco, teste das regras, simulador e emulador local |
 | `docs/` | Especificação e tabela de testes |
-| `servidor/`, `contrato/` | Protótipo anterior ao Firebase (servidor Python local); não é mais usado |
+| `testes/` | Testes automáticos das regras do firmware e do sistema web |
 
 ## Instalação
 
@@ -83,12 +83,27 @@ Login → Painel (torres em tempo real, online/offline, alerta ativo) e Dados (g
 | `commands/{id}` | a placa muda `pendente` para `executado` (ou `vencido`, se tiver mais de 10 min) |
 | `config/limite` | quando o limite muda na placa ou pelo dashboard |
 
+### Várias torres
+
+Cada placa é uma torre (`torre-a`, `torre-b`) e entra no Firebase com a conta dela. Para uma torre nova, crie a conta da placa no Authentication, ligue o UID dela à torre em `/acesso/placas` pelo console ou pela CLI (formato em `firebase/acesso.example.json`) e grave a placa com um `config.py` cujo `DISPOSITIVO_ID` seja essa torre. O painel mostra a torre assim que ela entra no `/acesso`.
+
+## Testes
+
+Tabela de testes com as placas: [`docs/testes.md`](docs/testes.md). Testes automáticos, da raiz do repositório, sem a placa e sem tocar no banco real:
+
+```bash
+python3 -m unittest discover testes   # firmware: estado com histerese, bar graph e alarmes
+node --test                           # sistema web: estado e tampa
+python3 firebase/testar_regras.py     # regras de acesso do banco, com o emulador local de pé
+```
+
+O teste do firmware lê as regras direto do `firmware/src/app.py`. O das regras de acesso precisa do emulador (`npx firebase-tools emulators:start --only auth,database`), como explica o [`firebase/`](firebase/README.md).
+
 ## Limitações conhecidas
 
 - **Conexão**: cada requisição HTTPS abre uma conexão TLS nova, que precisa de ~33 KB livres; a placa fica perto desse limite e às vezes falha (`MBEDTLS_ERR_*_ALLOC_FAILED`) ou trava numa chamada de rede. Ela se recupera sozinha (nova tentativa em 2 s, reconexão do Wi-Fi em 60 s, watchdog e reinício em até 2,5 min), mas nesse intervalo a torre aparece offline. O intervalo real entre atualizações fica entre 5 e 10 s.
 - A rede do local estava lotada e sem internet utilizável; o hotspot do celular (2,4 GHz, sem desligamento automático) foi o mais estável.
 - O som e a luz são relativos (sem dB nem lux). A direção dos gestos e os limiares de vibração, ruído e proximidade foram calibrados só por observação.
-- O dashboard considera a tampa aberta com luz acima de 50%, e a placa só acima de 90%.
 - O firmware é MicroPython, e não PlatformIO.
 - O slider é o nível da água (decisão da dupla); o parâmetro ajustável na placa é o limite mínimo.
 

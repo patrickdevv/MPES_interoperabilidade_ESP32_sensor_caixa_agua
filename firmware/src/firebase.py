@@ -4,13 +4,13 @@
 # Authentication e recebe um token de 1 hora, renovado sozinho antes de vencer.
 # As regras do banco só deixam essa conta gravar na própria torre.
 #
-# Uso no main.py:
+# Uso (o app.py faz assim, na thread de rede):
 #     import config, firebase
 #     fb = firebase.Firebase(config.FIREBASE_API_KEY, config.FIREBASE_DB_URL,
 #                            config.PLACA_EMAIL, config.PLACA_SENHA, config.DISPOSITIVO_ID)
 #     fb.enviar_estado({"nivel": 72, "limite": 30, "estado": "normal"}, rssi=wlan.status("rssi"))
 #     fb.gravar_historico({"nivel": 72, "temperatura": 24.1, "umidade": 60})
-#     fb.registrar_evento("nivel_baixo", 18)
+#     fb.registrar_evento("nivel_critico", 18)
 #     for cid, cmd in fb.comandos_pendentes().items():
 #         ...executa cmd["tipo"] com cmd["valor"]...
 #         fb.confirmar(cid)
@@ -54,7 +54,7 @@ VERSAO_FIRMWARE = "1.0.0"
 def _ms():
     try:
         return time.ticks_ms()
-    except AttributeError:  # fora da placa, nos testes
+    except AttributeError:  # fora da placa, no simulador (firebase/simular_torre.py)
         return int(time.time() * 1000)
 
 

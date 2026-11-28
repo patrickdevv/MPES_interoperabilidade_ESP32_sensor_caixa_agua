@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Nível",
+  "short_name": "Nível",
+  "description": "O nível das caixas d'água de todas as torres do condomínio, com alerta antes de a água acabar.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "/#/painel",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#FFFFFF",
+  "background_color": "#F5F7FA",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Painel", "short_name": "Painel", "description": "As torres em tempo real", "url": "/#/painel", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Dados", "short_name": "Dados", "description": "O histórico e os eventos", "url": "/#/dados", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

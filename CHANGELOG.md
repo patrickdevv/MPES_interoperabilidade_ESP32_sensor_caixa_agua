@@ -14,19 +14,38 @@ Sprint 4, comandos, alarmes e fechamento.
 - Seletor de rede na tela Conexão: AUTO, só o Wi-Fi do local ou só o hotspot, gravado na placa.
 - Recuperação automática da conexão: reconexão do Wi-Fi após 60 s sem envio, watchdog de hardware de 60 s e reinício após 2,5 min sem envio.
 - Tabela de testes (`docs/testes.md`) e README com instalação, configuração, uso e limitações.
+- App instalável (PWA): `dashboard/manifest.webmanifest`, ícones da gota em `dashboard/icones/` (192, 512, maskable e o do iPhone) e o `dashboard/sw.js`, que guarda só a casca do sistema (HTML, CSS, JS, ícones e fontes) e nunca as chamadas do Firebase. A página abre mesmo sem rede, e os dados continuam vindo só do banco. Na capa, o botão "Instalar app" aparece quando o navegador oferece a instalação, e no iPhone mostra como adicionar à Tela de Início.
+- Testes das regras do firmware (`testes/test_firmware.py`, com `python3 -m unittest discover testes`): o estado com a histerese, o bar graph e os alarmes, lidos do próprio `app.py`, sem a placa. O teste das regras de acesso do banco (`firebase/testar_regras.py`) passa a rodar no emulador local, e o banco real só com `--producao`.
+- Na capa, o bloco "Especificação do protótipo", com o PDF para baixar (`dashboard/docs/nivel-especificacao-v1.4.pdf`), e o link "Especificação" no menu.
 
 ### Alterado
 - O envio do estado tem prioridade sobre a busca de comandos; o envio imediato ao mudar de estado fica limitado a 1 a cada 3 s; histerese de 4 pontos.
 - Potência do Wi-Fi em 13 dBm, DNS guardado por 10 min e coleta de lixo antes de cada rodada de rede.
 - `firmware/gravar.sh` exige a porta da placa.
+- Celular: o topo do sistema vira uma barra só de 56 px (gota, online, tema, som, conta e sair), e Painel e Dados vão para uma barra de navegação embaixo, como num app. Os títulos, os indicadores, os filtros (as torres rolam de lado), o gráfico e a tabela foram ajustados para 360 a 390 px, sem rolagem lateral. No computador, nada muda.
+- Celular: na capa, o menu fica só com o tema, o instalar e o Entrar, e o herói, as seções e o rodapé ganham tamanhos e espaços de celular. No login, a vitrine das caixas sai, e o formulário vem logo.
+- `firebase.json`: `sw.js` e o manifest com `Cache-Control: no-cache`, para uma versão nova chegar logo.
+- `dashboard/sw.js`: os arquivos do próprio site vêm sempre da rede primeiro, e o cache só serve para abrir sem internet. Um deploy novo chega inteiro, sem trocar o nome do cache à mão. As fontes e o SDK do Firebase, que têm a versão no endereço, seguem vindo do cache.
+- A especificação passa a descrever o slider como o nível (F01), o limite na tela Limite com gestos e botão (F03), as seis telas e a proximidade acendendo o display, como decidido em 28/11. Falta validar com o professor.
+- O README descreve o sistema de hoje: o que a placa grava, torres novas pelo `/acesso`, a gravação com o `gravar.sh`, todo o hardware usado e os testes.
+- O `dashboard/estilo.css`, que tinha passado de 500 linhas, vira três: `base.css` (cores, temas, animações e peças comuns), `capa.css` (capa e login) e `sistema.css` (Painel e Dados). Nenhuma regra mudou.
+- A regra do estado (crítico até o limite, atenção até 25 pontos acima) fica num lugar só no sistema web, `dashboard/regras.js`, com teste em `testes/dashboard.test.mjs` (`node --test`).
+
+### Corrigido
+- Painel: a tampa aparecia "Aberta" com a luz a partir de 50%, numa sala clara, enquanto a placa só abre o alarme com a luz acima de 90% por 3 s. Agora o painel segue a lista de alarmes que a placa manda.
+- Dados: o esqueleto da tabela, enquanto carrega, tem 6 linhas de 6 colunas, como a tabela.
+
+### Removido
+- O servidor local da v0.1.0 (`servidor/`) e o contrato da API dele (`contrato/openapi.yaml`). O firmware grava direto no Firebase desde a v0.3.0, e nada mais chamava os dois.
+- No sistema web, os nomes de evento e de estado do protocolo antigo, que nenhuma versão da placa ou do simulador manda, e o palpite da bomba pela vibração, já que a placa sempre manda `bombaLigada`.
 
 ### Limitações conhecidas
 - A conexão TLS por requisição deixa a placa perto do limite de memória: às vezes uma requisição falha ou trava, e a torre fica offline até a recuperação automática (até ~2,5 min).
 - O intervalo real entre atualizações fica entre 5 e 10 s.
 - Os comandos ainda precisam ser confirmados com as placas na demonstração (ver `docs/testes.md`).
 - A direção dos gestos e os limiares de vibração, ruído e proximidade foram calibrados só por observação.
-- O dashboard considera a tampa aberta com luz acima de 50%, e a placa só acima de 90%.
 - Firmware em MicroPython, e não em PlatformIO.
+
 
 ## [0.4.0] - 2026-11-28
 

@@ -5,7 +5,8 @@ O projeto `caixa-dagua-54c28` usa o Realtime Database e o Authentication (e-mail
 | Arquivo | O que é |
 |---|---|
 | `database.rules.json` | As regras de acesso. Tudo exige login. A administradora lê tudo, cria comandos e muda o limite. Cada placa lê e grava só a própria torre e, nos comandos, só muda o estado de pendente para executado |
-| `testar_regras.py` | Entra como a placa da torre A e como a administradora e confere 21 permissões e negações |
+| `testar_regras.py` | Entra como a placa da torre A e como a administradora e confere 21 permissões e negações, no emulador local por padrão |
+| `emulador.py` | Cria no emulador local as contas de teste e o `/acesso`, para o dashboard local, o simulador e o teste das regras |
 | `acesso.example.json` | O formato de `/acesso`, que liga cada conta à torre dela. Só se grava pelo console ou pela CLI, nunca pelo app |
 
 ## Publicar as regras
@@ -19,12 +20,22 @@ npx firebase-tools deploy --only database
 
 ## Testar as regras
 
+No emulador local, que carrega as mesmas regras e não toca no banco real:
+
 ```
-SENHA_PLACA=... EMAIL_ADMIN=... SENHA_ADMIN=... python3 firebase/testar_regras.py dashboard/config.js
-npx firebase-tools database:remove /devices     # apaga os dados que o teste grava
+npx firebase-tools emulators:start --only auth,database     # num terminal, e deixe aberto
+python3 firebase/testar_regras.py                             # noutro
 ```
 
-As senhas vêm do ambiente e nunca ficam no código. O `dashboard/config.js` vem do `config.example.js`, preenchido com a configuração do app web do projeto (console, Configurações do projeto, Seus apps).
+O teste prepara sozinho as contas do emulador, com o `emulador.py`.
+
+Para conferir as regras já publicadas, o `--producao` roda contra o banco real. As senhas vêm do ambiente e nunca ficam no código, e o `dashboard/config.js` vem do `config.example.js`, preenchido com a configuração do app web do projeto (console, Configurações do projeto, Seus apps).
+
+```
+SENHA_PLACA=... EMAIL_ADMIN=... SENHA_ADMIN=... python3 firebase/testar_regras.py --producao
+```
+
+Ele grava na torre-a de verdade, deixa o limite dela em 30 e, no fim, mostra como apagar só o ponto de histórico e o comando que criou. Nunca apague `/devices` inteiro, que guarda o histórico real das placas.
 
 ## Contas
 

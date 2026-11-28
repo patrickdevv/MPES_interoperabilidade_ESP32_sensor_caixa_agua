@@ -8,6 +8,7 @@ import {
   getDatabase, ref, onValue, query, orderByChild, startAt, limitToLast, push, serverTimestamp, connectDatabaseEmulator,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig } from "./config.js";
+import { estadoPorNivel } from "./regras.js";
 
 const OFFLINE_MS = 15000; // três envios de 5 s perdidos
 const COR_TORRE = ["#1D5CFF", "#8E6CF0", "#0FA3B1", "#F08A24", "#D6458F", "#5B6B80"];
@@ -31,11 +32,8 @@ export function iniciar({ local, aoUsuario, aoMudar }) {
   const limiteDe = (c) => Number(c.latest?.limite ?? c.config?.limite ?? 25);
   const nivelDe = (c) => Math.max(0, Math.min(100, Math.round(Number(c.latest?.nivel) || 0)));
   function estadoDe(c) {
-    const e = String(c.latest?.estado || "").toLowerCase(), n = nivelDe(c), lim = limiteDe(c);
-    if (e.startsWith("crit") || e === "alarme") return "critico";
-    if (e.startsWith("alert") || e === "atencao") return "alerta";
-    if (e === "normal") return "normal";
-    return n <= lim ? "critico" : n <= lim + 25 ? "alerta" : "normal";
+    const e = String(c.latest?.estado || "").toLowerCase();
+    return ["critico", "alerta", "normal"].includes(e) ? e : estadoPorNivel(nivelDe(c), limiteDe(c));
   }
 
   function assinarHistorico(c) {

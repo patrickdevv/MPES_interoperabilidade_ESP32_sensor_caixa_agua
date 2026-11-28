@@ -81,7 +81,6 @@ const P = {
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   sino: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   enviar: '<path d="M4 12l16-8-6 16-2.5-6.5L4 12z"/>',
-  baixar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
 };
 export const icone = (nome, tam = 18) =>
   `<svg class="ic" width="${tam}" height="${tam}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[nome]}</svg>`;
