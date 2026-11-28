@@ -22,6 +22,7 @@ Sprint 4, comandos, alarmes e fechamento.
 - Na capa, o bloco "Especificação do protótipo", com o PDF para baixar (`dashboard/docs/nivel-especificacao-v1.4.pdf`), e o link "Especificação" no menu.
 
 ### Alterado
+- Uma requisição a cada 5 s com o último valor lido e, no mesmo pacote, os eventos, o histórico, o limite e os reconhecimentos (menos conexões TLS). Picos de vibração não viram mais evento (a vibração continua lida e mostrada).
 - O envio do estado tem prioridade sobre a busca de comandos; o envio imediato ao mudar de estado fica limitado a 1 a cada 3 s; histerese de 4 pontos.
 - Potência do Wi-Fi em 13 dBm, DNS guardado por 10 min e coleta de lixo antes de cada rodada de rede.
 - `firmware/gravar.sh` exige a porta da placa.
@@ -35,6 +36,10 @@ Sprint 4, comandos, alarmes e fechamento.
 - A regra do estado (crítico até o limite, atenção até 25 pontos acima) fica num lugar só no sistema web, `dashboard/regras.js`, com teste em `testes/dashboard.test.mjs` (`node --test`).
 
 ### Corrigido
+- A placa caía do Firebase por falta de memória para o TLS (o heap do Python tomava o maior bloco livre do sistema). MicroPython v1.29.0 recompilado (`firmware/micropython/`): o heap só cresce se deixar 48 KB livres, e os buffers do TLS são dinâmicos. O maior bloco livre passou de 22–23 KB para 48 KB; com as duas placas ligadas, a torre-a atualizou a cada 5,9 s (mediana), sem pausas acima de 15 s.
+- Confirmação de comando recusada (a resposta da primeira tentativa se perdia e a regra recusava a segunda) virava um ciclo de falhas até a placa reiniciar: agora é descartada como já confirmada.
+- Um 401 de regra recusada apagava o token e forçava um login novo a cada rodada: só o token vencido refaz o login.
+- O vigia da nuvem contava falha mesmo quando o estado tinha subido.
 - Painel: a tampa aparecia "Aberta" com a luz a partir de 50%, numa sala clara, enquanto a placa só abre o alarme com a luz acima de 90% por 3 s. Agora o painel segue a lista de alarmes que a placa manda.
 - Dados: o esqueleto da tabela, enquanto carrega, tem 6 linhas de 6 colunas, como a tabela.
 

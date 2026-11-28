@@ -29,7 +29,7 @@ Uma administradora de condomínios acompanha de longe o nível da caixa d'água 
 
 ## Instalação
 
-1. **MicroPython na placa** (uma vez): `esptool --port <porta> erase-flash` e `esptool --port <porta> --baud 460800 write-flash 0x1000 ESP32_GENERIC-v1.29.0.bin` (firmware oficial em micropython.org).
+1. **MicroPython na placa** (uma vez): `esptool --port <porta> --baud 460800 write-flash 0x1000 firmware/micropython/firmware.bin`. É o MicroPython v1.29.0 **recompilado** para o TLS caber na memória (ver [`firmware/micropython/`](firmware/micropython/README.md); recompile com `firmware/micropython/compilar.sh`). Com o MicroPython oficial a placa cai do Firebase por falta de memória.
 2. **Ferramentas no computador**: `pip install mpremote "mpy-cross==1.29.*"` (o `mpy-cross` precisa ser da mesma versão do MicroPython da placa).
 3. **Firebase**: o projeto `caixa-dagua-54c28` já existe, com as regras de `firebase/database.rules.json` publicadas (ver [`firebase/README.md`](firebase/README.md)). Cada placa tem uma conta em Authentication, ligada à torre em `/acesso/placas`.
 
@@ -101,7 +101,7 @@ O teste do firmware lê as regras direto do `firmware/src/app.py`. O das regras 
 
 ## Limitações conhecidas
 
-- **Conexão**: cada requisição HTTPS abre uma conexão TLS nova, que precisa de ~33 KB livres; a placa fica perto desse limite e às vezes falha (`MBEDTLS_ERR_*_ALLOC_FAILED`) ou trava numa chamada de rede. Ela se recupera sozinha (nova tentativa em 2 s, reconexão do Wi-Fi em 60 s, watchdog e reinício em até 2,5 min), mas nesse intervalo a torre aparece offline. O intervalo real entre atualizações fica entre 5 e 10 s.
+- **Conexão**: cada requisição HTTPS abre uma conexão TLS nova, que precisa de ~33 KB livres num bloco só. Com o MicroPython oficial isso faltava e a placa caía da nuvem; com o recompilado (`firmware/micropython/`), sobram 48 KB. Em compensação, o heap do Python fica com 4–5 KB livres. A placa envia tudo numa requisição a cada 5 s e ainda se recupera sozinha de falhas (nova tentativa em 2 s, reconexão em 60 s, watchdog).
 - A rede do local estava lotada e sem internet utilizável; o hotspot do celular (2,4 GHz, sem desligamento automático) foi o mais estável.
 - O som e a luz são relativos (sem dB nem lux). A direção dos gestos e os limiares de vibração, ruído e proximidade foram calibrados só por observação.
 - O firmware é MicroPython, e não PlatformIO.
