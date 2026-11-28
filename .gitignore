@@ -4,3 +4,5 @@ __pycache__/
 .DS_Store
 servidor/dados.db-*
 servidor/dados.backup-*.db
+dashboard/config.js
+.firebase/

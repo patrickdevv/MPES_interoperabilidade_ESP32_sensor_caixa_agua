@@ -1,0 +1,9 @@
+{
+  "admins": {
+    "UID_DA_ADMINISTRADORA": true
+  },
+  "placas": {
+    "UID_DA_PLACA_DA_TORRE_A": "torre-a",
+    "UID_DA_PLACA_DA_TORRE_B": "torre-b"
+  }
+}
