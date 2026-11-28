@@ -6,6 +6,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ### Adicionado
 - App instalável (PWA): `dashboard/manifest.webmanifest`, ícones da gota em `dashboard/icones/` (192, 512, maskable e o do iPhone) e o `dashboard/sw.js`, que guarda só a casca do sistema (HTML, CSS, JS, ícones e fontes) e nunca as chamadas do Firebase. A página abre mesmo sem rede, e os dados continuam vindo só do banco. Na capa, o botão "Instalar app" aparece quando o navegador oferece a instalação, e no iPhone mostra como adicionar à Tela de Início.
+- Testes das regras do firmware (`testes/test_firmware.py`, com `python3 -m unittest discover testes`): o estado com a histerese, o bar graph e os alarmes, lidos do próprio `app.py`, sem a placa. O teste das regras de acesso do banco (`firebase/testar_regras.py`) passa a rodar no emulador local, e o banco real só com `--producao`.
 - Na capa, o bloco "Especificação do protótipo", com o PDF para baixar (`dashboard/docs/nivel-especificacao-v1.4.pdf`), e o link "Especificação" no menu.
 
 ### Alterado

@@ -84,6 +84,18 @@ o estado da nuvem.
 | Temperatura e umidade HTU21D | I2C 0x40 (usa só a temperatura) |
 | Gestos/luz/proximidade APDS-9960 | I2C 0x39 (usa só a luz ambiente) |
 
+## Testes
+
+Da raiz do repositório, sem a placa e sem tocar no banco real:
+
+```bash
+python3 -m unittest discover testes   # firmware: estado com histerese, bar graph e alarmes
+node --test                           # sistema web: estado e tampa
+python3 firebase/testar_regras.py     # regras de acesso do banco, com o emulador local de pé
+```
+
+O teste do firmware lê as regras direto do `firmware/src/app.py`, sem a placa. O das regras de acesso precisa do emulador (`npx firebase-tools emulators:start --only auth,database`), como explica o [`firebase/`](firebase/README.md).
+
 ## Especificação e versões
 
 O que a solução faz e não faz, as funcionalidades com critério de aceite, as interfaces, a arquitetura com o Firebase e o plano de versões estão na [especificação](docs/especificacao.md). Cada sprint termina numa tag e numa release, descritas no [CHANGELOG](CHANGELOG.md).
