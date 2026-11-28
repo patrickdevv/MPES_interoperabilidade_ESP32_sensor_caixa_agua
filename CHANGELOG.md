@@ -50,6 +50,34 @@ Sprint 2, conectividade e dados. A placa deixa de mandar para o servidor local e
 - Proximidade, gestos, acelerômetro, som, as telas e a navegação pelo botão (v0.2.0) ainda não foram feitos.
 - Depois de reiniciar, a placa leva cerca de 30 s (Wi-Fi e login) até voltar a enviar, e o dashboard a mostra como offline nesse intervalo.
 
+## [0.2.0] - 2026-11-28
+
+Sprint 1, dispositivo e interface local. Fechada depois da 0.3.0 e da 0.4.0: a conectividade e o dashboard ficaram prontos antes, e a interface local entrou por cima deles, sem mudar o que já estava publicado. O slider continua sendo o nível da água (decisão da dupla), e o parâmetro ajustável na placa (RF03) é o limite mínimo.
+
+### Adicionado
+- Todos os sensores obrigatórios lidos (RF01): proximidade, gestos e luz do APDS-9960, vibração do MMA8452Q e ruído relativo do microfone, além de temperatura e umidade. Drivers em `firmware/src/apds9960.py` e `firmware/src/vibracao_som.py`.
+- Seis telas no OLED: Nível, Ambiente, Bomba, Limite, Conexão (torre, rede, sinal, nuvem e último envio) e Alarmes (RF02).
+- Botão: clique troca de tela e segurar 1 s reconhece o alarme. Gestos: direita e esquerda navegam, cima reconhece. Na tela Limite, cima e baixo (ou segurar o botão) mudam o limite de 5 em 5, de 10 a 60% (RF03), gravado em `config/limite` com origem `placa`.
+- O estado segue o limite: crítico no limite ou abaixo, atenção até limite + 25.
+- Alarmes de nível, tampa aberta (luz acima de 90% por 3 s) e possível vazamento (umidade acima de 85%), sinalizados no LED e no display e registrados como eventos, com o reconhecimento feito na placa gravado no evento (RF10). LED vermelho piscando até reconhecer e fixo depois.
+- Picos de vibração e de ruído como eventos, e "bomba ligada" quando os dois passam do limiar por 2 s.
+- Proximidade acende o display, que apaga após 60 s sem ninguém e sem alarme pendente.
+- Wi-Fi com contingência (`WIFI_REDES` e `HOTSPOT_SSID`/`HOTSPOT_SENHA` no `config.py`): a placa tenta as redes em ordem e troca se uma não conectar em 15 s ou ficar 45 s sem conseguir enviar ao Firebase.
+- `firmware/gravar.sh`: compila os módulos com `mpy-cross` e grava a placa.
+
+### Alterado
+- `latest` e `status` vão numa requisição só (atualização de vários caminhos, com as regras valendo para cada um), metade do tempo numa rede lenta.
+- O `main.py` só importa o `app`, que vai compilado (`.mpy`): compilar o firmware na placa gastava a memória que o TLS precisa.
+
+### Corrigido
+- A nuvem caía depois de alguns minutos (`ENOMEM`/`ETIMEDOUT`) por falta de memória para o TLS: pilha da thread de rede em 12 KB, menos lixo no laço e coleta periódica.
+- Ruído falso pela interferência do rádio Wi-Fi no microfone: faixa aparada, mediana de 3 medições, limiar 85 e no máximo 1 evento por minuto; nenhum evento de pico nos 15 s depois de ligar.
+
+### Limitações conhecidas
+- A direção dos gestos e os limiares de vibração, ruído e proximidade ainda precisam ser validados com as placas (os gestos já são detectados).
+- O dashboard mostra a tampa aberta com luz acima de 50%, e a placa só acima de 90%: numa sala iluminada (~80%) os dois discordam.
+- A placa ainda não executa os comandos do dashboard (v1.0.0).
+
 ## [0.1.0] - 2026-11-28
 
 Sprint 0, concepção.

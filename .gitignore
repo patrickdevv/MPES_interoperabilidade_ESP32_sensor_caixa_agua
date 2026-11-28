@@ -6,4 +6,5 @@ servidor/dados.db-*
 servidor/dados.backup-*.db
 dashboard/config.js
 .firebase/
+firmware/build/
 *-debug.log
