@@ -12,6 +12,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 - Celular: o topo do sistema vira uma barra só de 56 px (gota, online, tema, som, conta e sair), e Painel e Dados vão para uma barra de navegação embaixo, como num app. Os títulos, os indicadores, os filtros (as torres rolam de lado), o gráfico e a tabela foram ajustados para 360 a 390 px, sem rolagem lateral. No computador, nada muda.
 - Celular: na capa, o menu fica só com o tema, o instalar e o Entrar, e o herói, as seções e o rodapé ganham tamanhos e espaços de celular. No login, a vitrine das caixas sai, e o formulário vem logo.
 - `firebase.json`: `sw.js` e o manifest com `Cache-Control: no-cache`, para uma versão nova chegar logo.
+- `dashboard/sw.js`: os arquivos do próprio site vêm sempre da rede primeiro, e o cache só serve para abrir sem internet. Um deploy novo chega inteiro, sem trocar o nome do cache à mão. As fontes e o SDK do Firebase, que têm a versão no endereço, seguem vindo do cache.
+- A regra do estado (crítico até o limite, atenção até 25 pontos acima) fica num lugar só no sistema web, `dashboard/regras.js`, com teste em `testes/dashboard.test.mjs` (`node --test`).
+
+### Corrigido
+- Painel: a tampa aparecia "Aberta" com a luz a partir de 50%, numa sala clara, enquanto a placa só abre o alarme com a luz acima de 90% por 3 s. Agora o painel segue a lista de alarmes que a placa manda.
+- Dados: o esqueleto da tabela, enquanto carrega, tem 6 linhas de 6 colunas, como a tabela.
 
 ### Removido
 - O servidor local da v0.1.0 (`servidor/`) e o contrato da API dele (`contrato/openapi.yaml`). O firmware grava direto no Firebase desde a v0.3.0, e nada mais chamava os dois.
