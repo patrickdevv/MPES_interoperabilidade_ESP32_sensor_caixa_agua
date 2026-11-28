@@ -4,12 +4,13 @@
 #   Bar graph ... mostra o nível em faixas de 25% (25/50/75/100%)
 #   LED RGB ..... pisca 1x por segundo: vermelho em 0-25% (crítico), amarelo em 26-50% (alerta)
 #   Buzzer ...... 3 bipes no momento em que o nível chega a 25%
-#   OLED ........ nível em %, faixa, alerta e status da rede
-#   Ambiente .... temperatura (HTU21D) e luminosidade (APDS-9960), lidas a cada 2 s e
-#                 enviadas junto com o nível
-#   Wi-Fi ....... envia cada mudança de nível (e um "sinal de vida" a cada 5 s) para o
-#                 servidor (POST /api/leituras), que alimenta o dashboard em tempo real.
-#                 Sem rede o sensor continua funcionando localmente.
+#   OLED ........ nível em %, alerta e status da nuvem
+#   Ambiente .... temperatura e umidade (HTU21D) e luminosidade (APDS-9960)
+#   Firebase .... a placa entra com a conta dela e grava em devices/{torre}/ (firebase.py):
+#                 latest + status a cada 5 s (e na hora em que o estado muda), history a cada
+#                 30 s e events ao entrar em alerta, crítico ou voltar ao normal.
+#                 A rede roda numa thread separada: o laço principal nunca espera a internet,
+#                 e sem rede tudo o que é local continua funcionando (F13 / RNF01 / RNF02).
 #
 # A placa não tem buzzer embutido: os bipes saem por PWM no PINO_BUZZER (padrão D25,
 # sinal do conector SERVO, que tem GND/5V/SIGNAL). Plugue ali um buzzer (passivo ou ativo).
@@ -19,11 +20,12 @@
 #   Pot. deslizante ....... GPIO 39 (ADC, 0..4095)
 #   Bar graph (4 LEDs) .... 25%=D13  50%=D4  75%=D16  100%=D17
 #   LED RGB ............... R=D19  G=D23  B=D18
-#   Temperatura HTU21D .... I2C 0x40
-#   Luz APDS-9960 ......... I2C 0x39 (canal "clear" do sensor de cor/luz ambiente)
+#   Temperatura/umidade ... HTU21D, I2C 0x40
+#   Luz ................... APDS-9960, I2C 0x39 (canal "clear" da luz ambiente)
 
-import time, json, math
+import time, math
 import machine, network
+import _thread
 import ssd1306
 
 try:
@@ -33,12 +35,13 @@ except ImportError:
 
 # ---------------------------------------------------------------- configuração
 INVERTER_SLIDER = getattr(config, "INVERTER_SLIDER", True)  # nesta placa o slider lê invertido
-DISPOSITIVO = getattr(config, "DISPOSITIVO_ID", "caixa-01")
-URL = getattr(config, "SERVIDOR_URL", "").rstrip("/")
-ENVIO_MIN_MS = 250       # intervalo mínimo entre envios enquanto o slider se move
-AMBIENTE_MS = 2000       # intervalo de leitura de temperatura e luminosidade
-VIDA_MS = 5000           # reenvia o estado atual a cada 5 s (dashboard detecta offline)
-ESPERA_FALHA_MS = 5000   # após falha de envio, espera antes de tentar de novo
+TORRE = getattr(config, "DISPOSITIVO_ID", "torre-a")       # precisa ser a torre da conta da placa
+NUVEM = bool(config and getattr(config, "FIREBASE_API_KEY", None))
+LIMITE = 25              # limite mínimo (%): no limite ou abaixo é crítico; até +25 pontos é alerta
+ESTADO_MS = 5000         # latest + status (F11)
+HISTORICO_MS = 30000     # history (F12)
+AMBIENTE_MS = 2000       # intervalo entre leituras de temperatura, umidade e luz
+WIFI_RETRY_MS = 15000    # tenta reconectar o Wi-Fi a cada 15 s se caiu
 PINO_BUZZER = 25         # sinal do conector SERVO
 FREQ_BIPE = 2000         # Hz
 BIPE_MS = 150            # duração de cada bipe e de cada pausa
@@ -67,13 +70,15 @@ def rgb(r, g, b):
 
 # cor do LED RGB por faixa: 1 = crítico (vermelho), 2 = alerta (amarelo = R + G)
 COR_FAIXA = {1: (1, 0, 0), 2: (1, 1, 0)}
+ESTADO_FAIXA = {1: "critico", 2: "alerta", 3: "normal", 4: "normal"}
+# mesmos nomes de evento que o dashboard publicado conhece
+EVENTO_ESTADO = {"critico": "nivel_critico", "alerta": "nivel_alerta", "normal": "normalizado"}
 
 
 def som(ligado):
     buzzer.duty(512 if ligado else 0)  # 50% de duty = tom audível
 
 
-# ---------------------------------------------------------------- leitura
 # ---------------------------------------------------------------- ambiente
 HTU21D = 0x40
 APDS9960 = 0x39
@@ -91,18 +96,6 @@ def iniciar_luz():
         return False
 
 
-def ler_temperatura():
-    """°C pelo HTU21D (medição sem 'hold master', ~50 ms). None se o sensor falhar."""
-    try:
-        i2c.writeto(HTU21D, b"\xf3")
-        time.sleep_ms(55)
-        d = i2c.readfrom(HTU21D, 3)
-        raw = ((d[0] << 8) | d[1]) & 0xFFFC
-        return round(-46.85 + 175.72 * raw / 65536, 1)
-    except OSError:
-        return None
-
-
 def ler_luz():
     """(bruto, pct): contagem do canal 'clear' e um % relativo em escala logarítmica
     (próxima da percepção do olho). Não é lux calibrado. None se o sensor falhar."""
@@ -114,6 +107,52 @@ def ler_luz():
         return None, None
 
 
+class Htu21d:
+    """Temperatura e umidade sem travar o laço (RNF02): dispara a medição, e a leitura
+    é feita numa volta seguinte do laço, depois do tempo de conversão do sensor."""
+    T_MS, RH_MS = 55, 20
+
+    def __init__(self):
+        self.fase = 0                       # 0 parado, 1 medindo temperatura, 2 medindo umidade
+        self.t = time.ticks_add(time.ticks_ms(), -AMBIENTE_MS)
+        self.temperatura = None
+        self.umidade = None
+
+    def _disparar(self, cmd):
+        try:
+            i2c.writeto(HTU21D, cmd)
+            return True
+        except OSError:
+            return False
+
+    def _ler(self):
+        try:
+            d = i2c.readfrom(HTU21D, 3)
+            return ((d[0] << 8) | d[1]) & 0xFFFC
+        except OSError:
+            return None
+
+    def atualizar(self, agora):
+        passou = time.ticks_diff(agora, self.t)
+        if self.fase == 0 and passou >= AMBIENTE_MS:
+            self.fase = 1 if self._disparar(b"\xf3") else 0   # temperatura, sem "hold master"
+            self.t = agora
+        elif self.fase == 1 and passou >= self.T_MS:
+            raw = self._ler()
+            self.temperatura = None if raw is None else round(-46.85 + 175.72 * raw / 65536, 1)
+            self.fase = 2 if self._disparar(b"\xf5") else 0   # umidade
+            self.t = agora
+        elif self.fase == 2 and passou >= self.RH_MS:
+            raw = self._ler()
+            if raw is None:
+                self.umidade = None
+            else:
+                self.umidade = min(100.0, max(0.0, round(-6 + 125 * raw / 65536, 1)))
+            self.fase = 0
+            self.t = agora
+
+
+# ---------------------------------------------------------------- nível
 def ler_percentual():
     raw = sum(slider.read() for _ in range(16)) // 16
     if INVERTER_SLIDER:
@@ -134,54 +173,109 @@ def faixa_de(pct, faixa_atual):
     return alvo
 
 
-# ---------------------------------------------------------------- rede
+# ---------------------------------------------------------------- rede (thread)
 wlan = network.WLAN(network.STA_IF)
-# Identidade física da placa (MAC do Wi-Fi): o servidor só aceita placas cadastradas.
-PLACA_ID = ":".join("%02x" % b for b in wlan.config("mac"))
+
+# Estado compartilhado entre o laço principal e a thread de rede.
+_trava = _thread.allocate_lock()
+leitura = {}          # última leitura completa (o laço principal escreve, a rede lê)
+eventos = []          # eventos esperando envio: (tipo, valor)
+nuvem = {"ok": False, "ultimo_ms": None, "erro": None}
+_estado_mudou = [False]   # pede um envio do latest na hora (sem esperar os 5 s)
 
 
 def wifi_iniciar():
     """Dispara a conexão sem bloquear; o laço principal segue funcionando."""
-    if not config or not URL:
-        print("Sem config.py: modo somente local")
+    if not config:
         return
     wlan.active(True)
     if not wlan.isconnected():
         wlan.connect(config.WIFI_SSID, config.WIFI_SENHA)
 
 
-def enviar(pct, faixa, seq, amb):
-    import requests
-    corpo = {
-        "dispositivo_id": DISPOSITIVO,
-        "nivel_pct": pct,
-        "faixa_pct": faixa * 25,
-        "critico": faixa == 1,
-        "seq": seq,
-        "placa_id": PLACA_ID,
-        "temperatura_c": amb["temp"],
-        "luminosidade_pct": amb["luz_pct"],
-        "luz_bruta": amb["luz_bruta"],
-    }
-    r = requests.post(URL + "/api/leituras", data=json.dumps(corpo),
-                      headers={"Content-Type": "application/json"}, timeout=2)
-    ok = r.status_code == 201
-    if not ok:
-        print("Servidor recusou:", r.status_code, r.text, "| placa_id:", PLACA_ID)
-    r.close()
-    return ok
+def publicar(dados, evento=None):
+    """Chamada pelo laço principal: atualiza a leitura e, se for o caso, enfileira um evento."""
+    with _trava:
+        leitura.update(dados)
+        if evento:
+            eventos.append(evento)
+            _estado_mudou[0] = True
 
 
-def rede_txt(online):
-    if not config or not URL:
+def _rede():
+    import firebase
+    fb = firebase.Firebase(config.FIREBASE_API_KEY, config.FIREBASE_DB_URL,
+                           config.PLACA_EMAIL, config.PLACA_SENHA, TORRE)
+    t_estado = t_hist = time.ticks_add(time.ticks_ms(), -HISTORICO_MS)
+    while True:
+        if not wlan.isconnected():
+            nuvem["ok"] = False
+            time.sleep_ms(500)
+            continue
+        try:
+            with _trava:
+                pendentes = eventos[:]
+                del eventos[:]
+                l = dict(leitura)
+                urgente = _estado_mudou[0]
+                _estado_mudou[0] = False
+            if not l:
+                time.sleep_ms(200)
+                continue
+            agora = time.ticks_ms()
+            enviou = False
+            if urgente or time.ticks_diff(agora, t_estado) >= ESTADO_MS:
+                t_estado = agora
+                fb.enviar_estado(l, rssi=wlan.status("rssi"))
+                enviou = True
+            for i, (tipo, valor) in enumerate(pendentes):
+                try:
+                    fb.registrar_evento(tipo, valor)
+                except Exception:
+                    with _trava:   # devolve os que faltaram para a próxima tentativa
+                        eventos[:0] = pendentes[i:]
+                    raise
+            if time.ticks_diff(agora, t_hist) >= HISTORICO_MS:
+                t_hist = agora
+                if l.get("temperatura") is not None and l.get("umidade") is not None:
+                    fb.gravar_historico({"nivel": l["nivel"], "temperatura": l["temperatura"],
+                                         "umidade": l["umidade"], "luz": l.get("luz")})
+                    enviou = True
+                else:
+                    print("Historico pulado: sem temperatura/umidade")
+            if enviou:
+                nuvem["ultimo_ms"] = time.ticks_ms()
+            if not nuvem["ok"]:
+                print("Nuvem: ok (%s)" % TORRE)
+            nuvem["ok"] = True
+            nuvem["erro"] = None
+            time.sleep_ms(100)
+        except Exception as e:
+            if nuvem["ok"] or nuvem["erro"] != str(e):
+                print("Nuvem: falha:", e)
+            nuvem["ok"] = False
+            nuvem["erro"] = str(e)
+            time.sleep_ms(5000)   # espera antes de tentar de novo
+
+
+def iniciar_rede():
+    if not NUVEM:
+        print("Sem configuracao do Firebase: modo somente local")
+        return
+    _thread.stack_size(16 * 1024)   # TLS precisa de mais pilha que o padrão
+    _thread.start_new_thread(_rede, ())
+
+
+def rede_txt():
+    if not NUVEM:
         return "local"
     if not wlan.isconnected():
         return "sem wi-fi"
-    return "online" if online else "sem servidor"
+    return "nuvem ok" if nuvem["ok"] else "sem nuvem"
 
 
 # ---------------------------------------------------------------- display
-def desenhar(pct, faixa, alerta, rede=""):
+def desenhar(pct, faixa, rede=""):
     oled.fill(0)
     oled.text("CAIXA D'AGUA", 16, 0)
     txt = "%d%%" % pct
@@ -214,31 +308,29 @@ def principal():
     pct_ant = None
     bipes_restantes = 0   # meias-etapas: liga/desliga alternados
     t_bipe = t_pisca = time.ticks_ms()
-    cor_pisca = None   # cor (r, g, b) piscando no LED RGB, ou None
+    cor_pisca = None      # cor (r, g, b) piscando no LED RGB, ou None
     aceso = False
-    seq = 0
-    t_envio = time.ticks_add(time.ticks_ms(), -VIDA_MS)
-    t_falha = time.ticks_ms()  # dá tempo para a 1ª conexão antes de qualquer reconexão
-    pct_enviado = None
-    online = False
+    t_wifi = time.ticks_ms()   # dá tempo para a 1ª conexão antes de qualquer reconexão
     rede_ant = None
     wifi_iniciar()
     luz_ok = iniciar_luz()
-    amb = {"temp": None, "luz_pct": None, "luz_bruta": None}
-    t_amb = time.ticks_add(time.ticks_ms(), -AMBIENTE_MS)
+    htu = Htu21d()
+    luz_bruta = luz_pct = None
+    t_luz = time.ticks_add(time.ticks_ms(), -AMBIENTE_MS)
+    iniciar_rede()
 
     while True:
         agora = time.ticks_ms()
         pct = ler_percentual()
 
-        # temperatura e luminosidade a cada 2 s (vão junto no próximo envio)
-        if time.ticks_diff(agora, t_amb) >= AMBIENTE_MS:
-            t_amb = agora
-            amb["temp"] = ler_temperatura()
-            if luz_ok:
-                amb["luz_bruta"], amb["luz_pct"] = ler_luz()
-        nova = faixa_de(pct, faixa)
+        # ambiente: temperatura e umidade em etapas (sem esperar), luz a cada 2 s
+        htu.atualizar(agora)
+        if luz_ok and time.ticks_diff(agora, t_luz) >= AMBIENTE_MS:
+            t_luz = agora
+            luz_bruta, luz_pct = ler_luz()
 
+        nova = faixa_de(pct, faixa)
+        evento = None
         if nova != faixa:
             print("Nivel: %d%% -> faixa %d%%" % (pct, nova * 25))
             barra(nova)
@@ -253,6 +345,10 @@ def principal():
             aceso = cor_pisca is not None
             t_pisca = agora
             rgb(*(cor_pisca or (0, 0, 0)))
+            mudou_estado = faixa is None or ESTADO_FAIXA[nova] != ESTADO_FAIXA[faixa]
+            # no boot, só registra evento se já começar em alerta ou crítico
+            if mudou_estado and not (faixa is None and ESTADO_FAIXA[nova] == "normal"):
+                evento = (EVENTO_ESTADO[ESTADO_FAIXA[nova]], pct)
             faixa = nova
             pct_ant = None
 
@@ -268,40 +364,34 @@ def principal():
             aceso = not aceso
             rgb(*(cor_pisca if aceso else (0, 0, 0)))
 
-        # envio ao servidor: na mudança (limitado a 4/s) ou como sinal de vida a cada 5 s
-        if URL and wlan.isconnected():
-            desde = time.ticks_diff(agora, t_envio)
-            mudou = pct != pct_enviado and desde >= ENVIO_MIN_MS
-            if (mudou or desde >= VIDA_MS) and time.ticks_diff(agora, t_falha) >= ESPERA_FALHA_MS:
-                seq += 1
-                try:
-                    online = enviar(pct, faixa, seq, amb)
-                except Exception as e:
-                    print("Falha no envio:", e)
-                    online = False
-                t_envio = time.ticks_ms()
-                if online:
-                    pct_enviado = pct
-                else:
-                    t_falha = t_envio
-        else:
-            online = False
-            # reconecta o Wi-Fi a cada 15 s se caiu (connect() não bloqueia)
-            if URL and time.ticks_diff(agora, t_falha) >= 15000:
-                t_falha = agora
-                try:
-                    wlan.disconnect()
-                except OSError:
-                    pass
-                wifi_iniciar()
+        # o que a thread de rede vai mandar (campos do latest no Firebase)
+        publicar({
+            "nivel": pct,
+            "limite": LIMITE,
+            "estado": ESTADO_FAIXA[faixa],
+            "faixa": faixa * 25,
+            "temperatura": htu.temperatura,
+            "umidade": htu.umidade,
+            "luz": luz_pct,
+            "luzBruta": luz_bruta,
+        }, evento)
 
-        rede = rede_txt(online)
+        # reconecta o Wi-Fi a cada 15 s se caiu (connect() não bloqueia)
+        if NUVEM and not wlan.isconnected() and time.ticks_diff(agora, t_wifi) >= WIFI_RETRY_MS:
+            t_wifi = agora
+            try:
+                wlan.disconnect()
+            except OSError:
+                pass
+            wifi_iniciar()
+
+        rede = rede_txt()
         if rede != rede_ant:
             print("Rede:", rede, wlan.ifconfig()[0] if wlan.isconnected() else "")
             rede_ant = rede
             pct_ant = None
         if pct_ant is None or abs(pct - pct_ant) >= 1:
-            desenhar(pct, faixa, faixa == 1, rede)
+            desenhar(pct, faixa, rede)
             pct_ant = pct
 
         time.sleep_ms(20)
