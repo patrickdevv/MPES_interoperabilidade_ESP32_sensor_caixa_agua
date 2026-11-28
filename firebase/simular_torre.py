@@ -1,14 +1,18 @@
 """Simula a placa de uma torre: manda leituras ao Firebase e executa os comandos.
 
 Usa o mesmo firmware/src/firebase.py da placa, com a conta da torre, então passa
-pelas mesmas regras de acesso. Serve para testar o dashboard sem a placa e como
-plano B na demonstração.
+pelas mesmas regras de acesso. Serve para testar o dashboard sem a placa.
+
+Por padrão grava SÓ no emulador local (veja firebase/emulador.py): o banco real,
+que o dashboard publicado mostra, fica só com dados das placas de verdade.
 
 Uso, a partir da raiz do repositório (precisa do pacote requests):
-    SENHA_PLACA=... python3 firebase/simular_torre.py torre-b
-    SENHA_PLACA=... python3 firebase/simular_torre.py torre-a --rapido   # histórico a cada 5 s
+    python3 firebase/simular_torre.py torre-a            # no emulador local
+    python3 firebase/simular_torre.py torre-a --rapido   # histórico a cada 5 s
 
-A chave de API vem do dashboard/config.js. A senha vem do ambiente e nunca fica no código.
+Gravar no banco real só como plano B da apresentação, se uma placa falhar, e sabendo
+que os dados simulados vão aparecer para todos:
+    SENHA_PLACA=... python3 firebase/simular_torre.py torre-a --producao
 """
 import os
 import random
@@ -19,16 +23,44 @@ import time
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(RAIZ, "firmware", "src"))
 import firebase  # noqa: E402
+import requests  # noqa: E402
+
+
+class SoEmulador:
+    """Desvia as chamadas do firebase.py para o emulador deste computador.
+
+    Qualquer endereço que não seja o login ou o banco do Firebase é recusado, para o
+    modo local nunca alcançar o projeto real por engano."""
+
+    def _url(self, url):
+        if url.startswith("https://identitytoolkit.googleapis.com/"):
+            return "http://127.0.0.1:9099/" + url[len("https://"):]
+        m = re.match(r"https://([^./]+)\.firebaseio\.com/(.*)", url)
+        if m:
+            caminho, _, consulta = m.group(2).partition("?")
+            return f"http://127.0.0.1:9000/{caminho}?ns={m.group(1)}" + (f"&{consulta}" if consulta else "")
+        raise RuntimeError(f"modo local recusou um endereço de fora: {url}")
+
+    def post(self, url, **kw):
+        return requests.post(self._url(url), **kw)
+
+    def request(self, metodo, url, **kw):
+        return requests.request(metodo, self._url(url), **kw)
 
 ESTADO_A_CADA = 5      # s, o máximo do RF04
 HISTORICO_A_CADA = 30  # s, como na especificação
 
 
 def configuracao():
+    # aceita o JSON gerado pela CLI e o trecho do console, que vem sem aspas nas chaves
     texto = open(os.path.join(RAIZ, "dashboard", "config.js")).read()
-    chave = re.search(r'"apiKey":\s*"([^"]+)"', texto).group(1)
-    banco = re.search(r'"databaseURL":\s*"([^"]+)"', texto).group(1)
-    return chave, banco
+    achados = {}
+    for campo in ("apiKey", "databaseURL"):
+        m = re.search(r"""["']?%s["']?\s*:\s*["']([^"']+)["']""" % campo, texto)
+        if not m:
+            sys.exit(f"dashboard/config.js sem o campo {campo}. Copie a configuração do app web do console.")
+        achados[campo] = m.group(1)
+    return achados["apiKey"], achados["databaseURL"]
 
 
 def estado_de(nivel, limite):
@@ -42,64 +74,75 @@ def estado_de(nivel, limite):
 def main():
     torre = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else "torre-b"
     rapido = "--rapido" in sys.argv
+    producao = "--producao" in sys.argv
     chave, banco = configuracao()
-    fb = firebase.Firebase(chave, banco, torre + "@condominio-exemplo.com", os.environ["SENHA_PLACA"], torre)
+    if producao:
+        if "SENHA_PLACA" not in os.environ:
+            sys.exit("No banco real, a senha da placa vem de SENHA_PLACA.")
+        senha = os.environ["SENHA_PLACA"]
+        print("ATENÇÃO: gravando no banco REAL. Os dados simulados vão aparecer no dashboard publicado.")
+    else:
+        firebase.requests = SoEmulador()
+        senha = "local123456"  # a conta só existe no emulador (firebase/emulador.py)
+    fb = firebase.Firebase(chave, banco, torre + "@condominio-exemplo.com", senha, torre)
 
     limite = fb.ler_config().get("limite", 25)
-    nivel, bomba = random.uniform(55, 80), False
-    temperatura, umidade, luz = random.uniform(23, 26), random.uniform(55, 65), 8.0
-    estado, ultimo_evento = estado_de(nivel, limite), None
-    t_hist = 0.0
-    print(f"{torre}: simulando. Ctrl+C para parar.")
-
+    nivel = random.uniform(55, 80)
+    s = {"nivel": nivel, "limite": limite, "estado": estado_de(nivel, limite), "bomba": False,
+         "temperatura": random.uniform(23, 26), "umidade": random.uniform(55, 65), "luz": 8.0,
+         "ultimo_evento": None, "t_hist": 0.0}
+    print(f"{torre}: simulando no {'banco REAL' if producao else 'emulador local'}. Ctrl+C para parar.")
     while True:
-        # a caixa esvazia com o consumo; a bomba (automática ou por comando) enche
-        if nivel < limite + 5:
-            bomba = True
-        if nivel > 95:
-            bomba = False
-        nivel = max(0.0, min(100.0, nivel + (4.0 if bomba else -random.uniform(0.8, 2.2))))
-        temperatura += random.uniform(-0.15, 0.15)
-        umidade = max(30.0, min(95.0, umidade + random.uniform(-0.6, 0.6)))
-        vibracao = random.uniform(55, 75) if bomba else random.uniform(2, 8)
-        som = random.uniform(45, 60) if bomba else random.uniform(5, 15)
-
-        novo = estado_de(nivel, limite)
-        if novo != estado:
-            tipo = {"critico": "nivel_critico", "alerta": "nivel_alerta", "normal": "normalizado"}[novo]
-            ultimo_evento = fb.registrar_evento(tipo, round(nivel))
-            print(f"evento {tipo} em {round(nivel)}%")
-            estado = novo
-
-        fb.enviar_estado({
-            "nivel": round(nivel), "limite": limite, "estado": estado, "bombaLigada": bomba,
-            "temperatura": round(temperatura, 1), "umidade": round(umidade), "luz": round(luz),
-            "vibracao": round(vibracao), "som": round(som), "simulado": True,
-        }, rssi=-60)
-
-        agora = time.time()
-        if agora - t_hist >= (5 if rapido else HISTORICO_A_CADA):
-            fb.gravar_historico({"nivel": round(nivel), "temperatura": round(temperatura, 1),
-                                 "umidade": round(umidade), "luz": round(luz),
-                                 "som": round(som), "vibracao": round(vibracao)})
-            t_hist = agora
-
-        for cid, cmd in fb.comandos_pendentes().items():
-            tipo, valor = cmd.get("tipo"), cmd.get("valor")
-            if tipo == "limite":
-                limite = int(valor)
-                fb.gravar_limite(limite, "dashboard")
-            elif tipo == "mensagem":
-                print(f"mensagem no display: {valor}")
-            elif tipo == "reconhecer" and ultimo_evento:
-                fb.reconhecer_evento(ultimo_evento)
-            elif tipo == "bomba":
-                bomba = bool(valor)
-            fb.confirmar(cid)
-            print(f"comando {tipo} = {valor}: executado")
-
-        print(f"nivel {round(nivel)}% ({estado}), bomba {'ligada' if bomba else 'desligada'}")
+        try:
+            ciclo(fb, s, rapido)
+        except Exception as erro:  # Wi-Fi oscilando, 401 ou 5xx: registra e tenta de novo, sem derrubar o plano B
+            print(f"falha, tentando de novo em {ESTADO_A_CADA} s: {erro}")
         time.sleep(ESTADO_A_CADA)
+
+
+def ciclo(fb, s, rapido):
+    """Um ciclo de 5 s: atualiza a caixa, manda o estado e o histórico e executa os comandos."""
+    # a caixa esvazia com o consumo; a bomba (automática ou por comando) enche
+    if s["nivel"] < s["limite"] + 5:
+        s["bomba"] = True
+    if s["nivel"] > 95:
+        s["bomba"] = False
+    s["nivel"] = max(0.0, min(100.0, s["nivel"] + (4.0 if s["bomba"] else -random.uniform(0.8, 2.2))))
+    s["temperatura"] += random.uniform(-0.15, 0.15)
+    s["umidade"] = max(30.0, min(95.0, s["umidade"] + random.uniform(-0.6, 0.6)))
+    vibracao = random.uniform(55, 75) if s["bomba"] else random.uniform(2, 8)
+    som = random.uniform(45, 60) if s["bomba"] else random.uniform(5, 15)
+    nivel = round(s["nivel"])
+
+    novo = estado_de(s["nivel"], s["limite"])
+    if novo != s["estado"]:
+        tipo = {"critico": "nivel_critico", "alerta": "nivel_alerta", "normal": "normalizado"}[novo]
+        s["ultimo_evento"] = fb.registrar_evento(tipo, nivel)
+        print(f"evento {tipo} em {nivel}%")
+        s["estado"] = novo
+
+    leitura = {"nivel": nivel, "temperatura": round(s["temperatura"], 1), "umidade": round(s["umidade"]),
+               "luz": round(s["luz"]), "som": round(som), "vibracao": round(vibracao)}
+    fb.enviar_estado({**leitura, "limite": s["limite"], "estado": s["estado"], "bombaLigada": s["bomba"],
+                      "simulado": True}, rssi=-60)
+    if time.time() - s["t_hist"] >= (5 if rapido else HISTORICO_A_CADA):
+        fb.gravar_historico(leitura)
+        s["t_hist"] = time.time()
+
+    for cid, cmd in fb.comandos_pendentes().items():
+        tipo, valor = cmd.get("tipo"), cmd.get("valor")
+        if tipo == "limite":
+            s["limite"] = int(valor)
+            fb.gravar_limite(s["limite"], "dashboard")
+        elif tipo == "mensagem":
+            print(f"mensagem no display: {valor}")
+        elif tipo == "reconhecer" and s["ultimo_evento"]:
+            fb.reconhecer_evento(s["ultimo_evento"])
+        elif tipo == "bomba":
+            s["bomba"] = bool(valor)
+        fb.confirmar(cid)
+        print(f"comando {tipo} = {valor}: executado")
+    print(f"nivel {nivel}% ({s['estado']}), bomba {'ligada' if s['bomba'] else 'desligada'}")
 
 
 if __name__ == "__main__":
