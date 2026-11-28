@@ -1,5 +1,6 @@
 // O Painel e os Dados, desenhados a partir dos dados do banco. Carregado só quando a pessoa entra no sistema.
 import { nomeTorre, hora, horaSeg, relativo, esc, num, icone, caixa, atualizarCaixa, desenharGrafico } from "./visual.js";
+import { estadoPorNivel, tampaAberta } from "./regras.js";
 
 const $ = (id) => document.getElementById(id);
 const ROTULO = { normal: "Normal", alerta: "Atenção", critico: "Crítico", offline: "Sem sinal" };
@@ -21,7 +22,7 @@ function esqueletoPainel() {
 
 export function esqueletoDados() {
   $("resumo").innerHTML = '<div class="esq"></div>'.repeat(4);
-  $("tabela").innerHTML = Array.from({ length: 6 }, () => `<tr>${"<td>" + esq("", "esq-linha") + "</td>".repeat(1)}`.repeat(6) + "</tr>").join("");
+  $("tabela").innerHTML = Array.from({ length: 6 }, () => `<tr>${`<td>${esq("", "esq-linha")}</td>`.repeat(6)}</tr>`).join("");
   $("eventos").innerHTML = Array.from({ length: 4 }, () => `<li>${esq("width: 10px; height: 10px; border-radius: 50%; flex: none")}<div style="display:grid;gap:6px">${esq("width: 80%", "esq-linha")}${esq("width: 40%", "esq-linha")}</div></li>`).join("");
   if (!$("grafico").parentElement.querySelector(".grafico-esq")) $("grafico").insertAdjacentHTML("afterend", '<div class="esq grafico-esq"></div>');
 }
@@ -52,12 +53,11 @@ function cartaoTorre(c, ordem) {
 }
 
 function medidas(l) {
-  const tampaAberta = l.tampaAberta ?? (Array.isArray(l.alarmes) && l.alarmes.includes("tampa") ? true : l.luz != null ? l.luz >= 50 : null);
-  const bomba = l.bombaLigada;
+  const tampa = tampaAberta(l), bomba = l.bombaLigada;
   return [
     ["Temperatura", l.temperatura == null ? "--" : `${num(l.temperatura, 1)} °C`, false],
     ["Umidade", l.umidade == null ? "--" : `${Math.round(l.umidade)}%`, l.umidade >= 85],
-    ["Tampa", tampaAberta == null ? "--" : tampaAberta ? "Aberta" : "Fechada", !!tampaAberta],
+    ["Tampa", tampa == null ? "--" : tampa ? "Aberta" : "Fechada", !!tampa],
     ["Bomba", bomba == null ? "--" : bomba ? "Ligada" : "Parada", false],
   ].map(([r, v, ruim]) => `<div><dt>${r}</dt><dd class="${ruim ? "ruim" : ""}">${v}</dd></div>`).join("");
 }
@@ -197,7 +197,7 @@ export function dados(lista, ctx, st) {
 
   const linhas = comNivel.sort((a, b) => b.ts - a.ts).slice(0, 80);
   $("tabela").innerHTML = !linhas.length ? '<tr><td colspan="6" class="vazio">Sem leituras neste período.</td></tr>' : linhas.map((p) => {
-    const e = p.nivel <= p.limite ? "critico" : p.nivel <= p.limite + 25 ? "alerta" : "normal";
+    const e = estadoPorNivel(p.nivel, p.limite);
     return `<tr><td>${horaSeg(p.ts)}</td><td class="forte">${nomeTorre(p.torre)}</td><td class="forte">${Math.round(p.nivel)}%</td>` +
       `<td>${p.temperatura == null ? "--" : num(p.temperatura, 1) + " °C"}</td><td>${p.umidade == null ? "--" : Math.round(p.umidade) + "%"}</td>` +
       `<td><span class="chip ${e}" style="padding:4px 9px;font-size:12px">${ROTULO[e]}</span></td></tr>`;

@@ -236,9 +236,10 @@ $("csv").addEventListener("click", () => {
 });
 
 // ------------------------------------------------------------ som do alarme
+const contextoAudio = () => (audio = audio || new (window.AudioContext || window.webkitAudioContext)());
 function bipes() {
   if (!st.som) return;
-  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  contextoAudio();
   const t0 = audio.currentTime + 0.05;
   for (let i = 0; i < 3; i++) {
     const o = audio.createOscillator(), g = audio.createGain(), t = t0 + i * 0.3;
@@ -253,7 +254,7 @@ function bipes() {
 $("som").addEventListener("click", (e) => {
   st.som = !st.som;
   e.currentTarget.setAttribute("aria-pressed", String(st.som));
-  if (st.som) { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); }
+  if (st.som) contextoAudio().resume();
   aviso(st.som ? "Som do alarme ligado." : "Som do alarme desligado.");
 });
 
