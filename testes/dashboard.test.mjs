@@ -23,3 +23,28 @@ test("tampa: aberta quando a placa manda o alarme", () => {
 test("tampa: sem leitura da placa, não dá para saber", () => {
   assert.equal(tampaAberta({}), null);
 });
+
+test("diagnóstico: causa do reinício", async () => {
+  const { categoriaReinicio } = await import("../dashboard/regras.js");
+  assert.equal(categoriaReinicio("pwron"), "energia");
+  assert.equal(categoriaReinicio("wdt"), "travamento");
+  assert.equal(categoriaReinicio("soft", "a placa reiniciou: nuvem parada 2,5 min"), "reinicio");
+  assert.equal(categoriaReinicio("soft", "panico do sistema ou Ctrl-D (fase: ?)"), "panico");
+});
+
+test("diagnóstico: pistas de energia, memória e Wi-Fi", async () => {
+  const { pistasDiagnostico } = await import("../dashboard/regras.js");
+  const boots = [{ causa: "pwron", foraS: 8 }, { causa: "pwron", foraS: 12 }, { causa: "wdt", anterior: { f: "PATCH / tls" } }];
+  const logs = [{ k: "amostra", idfBloco: 30 * 1024, rssi: -60 }, { k: "wifi_caiu", motivo: "sinal_sumiu" }, { k: "req_falha", classe: "memoria" }];
+  const textos = pistasDiagnostico(boots, logs).map((p) => p.texto).join("\n");
+  assert.match(textos, /Energia: 2 de 3/);
+  assert.match(textos, /brownout/);
+  assert.match(textos, /PATCH \/ tls/);
+  assert.match(textos, /30 KB/);
+  assert.match(textos, /sinal_sumiu/);
+});
+
+test("diagnóstico: sem dados, nada de anormal", async () => {
+  const { pistasDiagnostico } = await import("../dashboard/regras.js");
+  assert.equal(pistasDiagnostico()[0].nivel, "ok");
+});

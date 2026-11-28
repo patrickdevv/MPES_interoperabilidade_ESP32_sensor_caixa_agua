@@ -6,7 +6,7 @@
 #   LED RGB ...... apagado = normal · amarelo piscando = atenção (até limite + 25)
 #                  vermelho piscando = alarme não reconhecido · vermelho fixo = reconhecido
 #   Buzzer ....... 3 bipes ao entrar no crítico (D25, conector SERVO; a placa não tem buzzer)
-#   OLED ......... 6 telas: Nível, Ambiente, Bomba, Limite, Conexão, Alarmes
+#   OLED ......... 7 telas: Nível, Ambiente, Bomba, Limite, Conexão, Alarmes, Diag
 #   Botão ........ clique = próxima tela · segurar 1 s = reconhecer alarme
 #                  (na tela Limite, segurar 1 s = limite + 5)
 #   Gestos ....... direita/esquerda = próxima/anterior · cima = reconhecer alarme
@@ -24,6 +24,9 @@
 #   events dos alarmes, o reconhecimento deles e config/limite quando muda na placa.
 #   Sem rede tudo o que é local continua (RNF01); o laço nunca espera a rede (RNF02).
 #
+# Diagnóstico: diagnostico.py guarda o rastro (RTC), o log (flash) e manda o diag, os boots
+#   e os logs ao Firebase no mesmo PATCH do estado. Tela DIAG no OLED. Ver o topo daquele arquivo.
+#
 # Hardware (mapa oficial RoboCore): OLED I2C 0x3C · HTU21D 0x40 · APDS-9960 0x39 ·
 #   MMA8452Q 0x1D · slider A39 · som A36 · botão D27 · bar graph D13/D4/D16/D17 ·
 #   LED RGB D19/D23/D18 · buzzer D25
@@ -34,11 +37,15 @@ import _thread
 import ssd1306
 import apds9960
 import vibracao_som
+import diagnostico
 
 try:
     import config
 except ImportError:
     config = None
+
+# o diagnóstico nasce antes do hardware: o que der errado daqui em diante fica registrado
+diag = diagnostico.Diagnostico(versao="1.1.0")
 
 # ---------------------------------------------------------------- configuração
 INVERTER_SLIDER = getattr(config, "INVERTER_SLIDER", True)  # nesta placa o slider lê invertido
@@ -74,6 +81,7 @@ WDT_MS = 60000              # watchdog de hardware: laço travado por 60 s -> o 
 REINICIO_NUVEM_MS = 150000  # nenhum envio bem-sucedido há 2,5 min (com Wi-Fi) -> reinicia a placa
 NUVEM_PARADA_MS = 60000     # nenhum envio bem-sucedido há 60 s (falha ou chamada travada):
                             # AUTO troca de rede; modo fixo reconecta na mesma
+DIAG_MS = 15000             # devices/{torre}/diag (o diagnóstico ao vivo) vai a cada 15 s
 DESENHO_MS = 400         # redesenho periódico das leituras ao vivo
 CLIQUE_LONGO_MS = 1000
 
@@ -176,6 +184,7 @@ def estado_de(pct, atual, limite):
 
 # ---------------------------------------------------------------- rede (thread)
 wlan = network.WLAN(network.STA_IF)
+diag.wlan = wlan
 _trava = _thread.allocate_lock()
 leitura = {}                 # o laço escreve, a rede lê
 fila_eventos = []            # (tipo, valor, chave do alarme ou None)
@@ -186,6 +195,7 @@ limite_remoto = [None]       # limite lido de config no boot (o laço aplica)
 fila_comandos = []           # (id, tipo, valor) a executar no laço principal
 fila_confirmar = []          # (id, estado) a confirmar no Firebase
 _urgente = [False]
+rede_viva = [True]           # a thread de rede marca False se morrer (o laço reinicia a placa)
 nuvem = {"ok": False, "ultimo_ms": None, "erro": None, "falha_desde": None}
 
 
@@ -225,7 +235,7 @@ def modo_nome(m):
 wifi["modo"] = modo_ler()
 
 
-def wifi_conectar(idx):
+def wifi_conectar(idx, motivo):
     """Dispara a conexão com REDES[idx] sem bloquear; o laço segue funcionando."""
     if not REDES:
         return
@@ -241,6 +251,7 @@ def wifi_conectar(idx):
         pass
     ssid, senha = REDES[idx]
     print("Wi-Fi: tentando %s (%d/%d)" % (ssid, idx + 1, len(REDES)))
+    diag.wifi_tentando(ssid, motivo)
     wlan.connect(ssid, senha)
 
 
@@ -267,23 +278,24 @@ def wifi_verificar(agora, t_tentativa):
         if trocar or parada:
             wifi["conectou"] = False
             nuvem["falha_desde"] = None
+            motivo = "nuvem falhando 45 s" if trocar else "nuvem parada 60 s"
             if fixo is None and len(REDES) > 1:
                 print("Wi-Fi: %s sem internet util, trocando de rede" % REDES[wifi["idx"]][0])
-                wifi_conectar((wifi["idx"] + 1) % len(REDES))
+                wifi_conectar((wifi["idx"] + 1) % len(REDES), motivo)
             else:
                 print("Wi-Fi: nuvem parada em %s, reconectando" % REDES[wifi["idx"]][0])
-                wifi_conectar(wifi["idx"])
+                wifi_conectar(wifi["idx"], motivo)
         return agora
     if time.ticks_diff(agora, t_tentativa) < WIFI_TENTATIVA_MS:
         return t_tentativa
     if fixo is not None:
         wifi["conectou"] = False
-        wifi_conectar(fixo)                                # modo fixo: insiste na mesma rede
+        wifi_conectar(fixo, "modo fixo, sem conexao")      # modo fixo: insiste na mesma rede
     elif wifi["conectou"]:
         wifi["conectou"] = False
-        wifi_conectar(0)                                   # caiu: volta à prioridade
+        wifi_conectar(0, "conexao caiu")                   # caiu: volta à prioridade
     else:
-        wifi_conectar((wifi["idx"] + 1) % len(REDES))      # não conectou: próxima rede
+        wifi_conectar((wifi["idx"] + 1) % len(REDES), "nao conectou em 15 s")  # próxima rede
     return agora
 
 
@@ -294,7 +306,7 @@ def trocar_modo():
     print("Rede: modo", modo_nome(wifi["modo"]))
     wifi["conectou"] = False
     nuvem["falha_desde"] = None
-    wifi_conectar(wifi["modo"] - 1 if wifi["modo"] else 0)
+    wifi_conectar(wifi["modo"] - 1 if wifi["modo"] else 0, "troca de modo na placa")
 
 
 def publicar(dados):
@@ -310,16 +322,31 @@ def enfileirar_evento(tipo, valor, chave=None):
 
 
 def _rede():
+    # uma exceção fora do try do laço mataria a thread em silêncio (a placa seguiria sem nuvem
+    # até o reinício de 2,5 min, sem saber por quê): fica registrada, e o laço reinicia a placa
+    try:
+        _rede_laco()
+    except BaseException as e:
+        diag.excecao(e, "thread de rede")
+        rede_viva[0] = False
+
+
+def _rede_laco():
     import firebase
+    firebase.ao_fase = diag.fase
     fb = firebase.Firebase(config.FIREBASE_API_KEY, config.FIREBASE_DB_URL,
-                           config.PLACA_EMAIL, config.PLACA_SENHA, TORRE)
+                           config.PLACA_EMAIL, config.PLACA_SENHA, TORRE, rastro=diag)
     t_estado = t_hist = t_cmd = time.ticks_add(time.ticks_ms(), -HISTORICO_MS)
+    t_diag = time.ticks_add(time.ticks_ms(), -DIAG_MS)
+    caiu_em = None          # quando a nuvem começou a falhar (para o evento de volta)
     relogio = None          # (horário do servidor em ms, ticks locais naquele instante)
     config_lida = False
     em_execucao = set()     # comandos já entregues ao laço e ainda não confirmados
     while True:
+        diag.descarregar()      # o log da flash é gravado por esta thread, fora do laço do botão
         if not wlan.isconnected():
             nuvem["ok"] = False
+            diag.fase("sem wifi")
             time.sleep_ms(500)
             continue
         try:
@@ -346,9 +373,16 @@ def _rede():
             desde_estado = time.ticks_diff(agora, t_estado)
             if (urgente and desde_estado >= URGENTE_MIN_MS) or desde_estado >= ESTADO_MS:
                 t_estado = agora
-                srv = fb.enviar_estado(l, rssi=wlan.status("rssi"))
+                com_diag = time.ticks_diff(agora, t_diag) >= DIAG_MS
+                srv = fb.enviar_estado(l, rssi=wlan.status("rssi"),
+                                       extra=diag.pacote(com_diag, com_logs=True))
+                if fb.extra_enviado:
+                    diag.enviado()
+                    if com_diag:
+                        t_diag = agora
                 if isinstance(srv, int):
                     relogio = (srv, time.ticks_ms())
+                    diag.definir_relogio(*relogio)
                 enviou = True
             if not config_lida:
                 # no boot, volta com o último limite configurado (placa ou dashboard)
@@ -419,14 +453,23 @@ def _rede():
                 nuvem["ultimo_ms"] = time.ticks_ms()
             if not nuvem["ok"]:
                 print("Nuvem: ok (%s)" % TORRE)
+                if caiu_em is not None:
+                    diag.evento("nuvem_voltou", foraS=time.ticks_diff(time.ticks_ms(), caiu_em) // 1000)
+                    caiu_em = None
             nuvem["ok"], nuvem["erro"], nuvem["falha_desde"] = True, None, None
+            diag.fase("ocioso")
             time.sleep_ms(100)
         except Exception as e:
             if nuvem["ok"] or nuvem["erro"] != str(e):
                 print("Nuvem: falha:", e)
+            if nuvem["ok"]:
+                caiu_em = time.ticks_ms()
+                diag.evento("nuvem_caiu", erro=diagnostico._ascii(e, 60),
+                            classe=diagnostico.classificar_erro(e))
             nuvem["ok"], nuvem["erro"] = False, str(e)
             if nuvem["falha_desde"] is None:
                 nuvem["falha_desde"] = time.ticks_ms()
+            diag.fase("espera apos falha")
             gc.collect()
             # espera curta: com 5 s, uma falha isolada deixava a torre > 15 s sem atualizar
             # e o dashboard a mostrava offline por um instante
@@ -440,7 +483,11 @@ def iniciar_rede():
     # pilha pequena de propósito: ela sai da mesma memória que o TLS usa, e o TLS
     # (que aloca fora da pilha) precisa de ~35 KB livres a cada conexão com o Firebase
     _thread.stack_size(12 * 1024)
-    _thread.start_new_thread(_rede, ())
+    try:
+        _thread.start_new_thread(_rede, ())
+    except Exception as e:     # sem memória para a thread: a placa segue só local, registrada
+        diag.excecao(e, "iniciar a thread de rede")
+        rede_viva[0] = False
 
 
 def rede_txt():
@@ -487,7 +534,7 @@ class Alarmes:
 
 
 # ---------------------------------------------------------------- display
-TELAS = ["NIVEL", "AMBIENTE", "BOMBA", "LIMITE", "CONEXAO", "ALARMES"]
+TELAS = ["NIVEL", "AMBIENTE", "BOMBA", "LIMITE", "CONEXAO", "ALARMES", "DIAG"]
 
 
 def texto_grande(txt, y, escala=3):
@@ -612,12 +659,15 @@ def desenhar(s):
             centro("* = segure p/ rec" if s["pendentes"] else "reconhecidos", 46)
         if s["mensagem"]:
             oled.text(s["mensagem"][:16], 0, 56)
+    elif nome == "DIAG":
+        for i, linha in enumerate(diag.tela()):
+            oled.text(linha, 0, 13 + i * 10)
     oled.show()
 
 
 # ---------------------------------------------------------------- laço principal
 def principal():
-    wifi_conectar(wifi["modo"] - 1 if wifi["modo"] else 0)
+    wifi_conectar(wifi["modo"] - 1 if wifi["modo"] else 0, "boot")
     print("Rede: modo", modo_nome(wifi["modo"]))
     apds = apds9960.Apds9960(i2c)
     vib = vibracao_som.Vibracao(i2c)
@@ -655,13 +705,21 @@ def principal():
         agora = time.ticks_ms()
         atividade = False
         wdt.feed()
+        diag.volta(agora)
+        if NUVEM:
+            diag.wifi(agora, wlan.isconnected(), REDES[wifi["idx"]][0] if REDES else "")
+        else:
+            diag.descarregar()      # sem a thread de rede, o laço grava o log
+        # thread de rede morta (ou que nem iniciou): reinicia, mas só depois de 5 min ligada,
+        # para um erro que se repete no boot não virar um laço de reinícios sem interface local
+        if not rede_viva[0] and NUVEM and diag.uptime(agora) >= 300:
+            diag.reiniciar("thread de rede morreu (%s)" % (diag.ultimo_erro or "ver excecao"))
         # laço rodando mas a nuvem parada há 2,5 min mesmo com Wi-Fi: reinicia (volta em ~30 s)
         if NUVEM and wlan.isconnected():
             ref = nuvem["ultimo_ms"] if nuvem["ultimo_ms"] is not None else t_boot_rede
             if time.ticks_diff(agora, ref) >= REINICIO_NUVEM_MS:
                 print("Nuvem parada ha 2,5 min: reiniciando a placa")
-                time.sleep_ms(200)
-                machine.reset()
+                diag.reiniciar("nuvem parada 2,5 min (ultimo erro: %s)" % (diag.ultimo_erro or "-"))
 
         # ---------- sensores
         nivel = ler_nivel()
@@ -885,3 +943,9 @@ except KeyboardInterrupt:
     oled.fill(0)
     oled.text("Parado (Ctrl-C)", 4, 28)
     oled.show()
+except Exception as e:
+    # sem isto a placa caía no REPL e ficava offline até o watchdog (ou para sempre, se o
+    # erro viesse antes dele): o erro fica no erro.log e no log, e a placa reinicia
+    som_buzzer(False)
+    diag.excecao(e, "laco principal")
+    diag.reiniciar("excecao no laco principal")

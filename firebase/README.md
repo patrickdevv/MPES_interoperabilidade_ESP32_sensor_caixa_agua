@@ -5,7 +5,7 @@ O projeto `caixa-dagua-54c28` usa o Realtime Database e o Authentication (e-mail
 | Arquivo | O que é |
 |---|---|
 | `database.rules.json` | As regras de acesso. Tudo exige login. A administradora lê tudo, cria comandos e muda o limite. Cada placa lê e grava só a própria torre e, nos comandos, só muda o estado de pendente para executado |
-| `testar_regras.py` | Entra como a placa da torre A e como a administradora e confere 21 permissões e negações, no emulador local por padrão |
+| `testar_regras.py` | Entra como a placa da torre A e como a administradora e confere 25 permissões e negações (com o diagnóstico), no emulador local por padrão |
 | `emulador.py` | Cria no emulador local as contas de teste e o `/acesso`, para o dashboard local, o simulador e o teste das regras |
 | `acesso.example.json` | O formato de `/acesso`, que liga cada conta à torre dela. Só se grava pelo console ou pela CLI, nunca pelo app |
 

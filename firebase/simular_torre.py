@@ -90,7 +90,8 @@ def main():
     nivel = random.uniform(55, 80)
     s = {"nivel": nivel, "limite": limite, "estado": estado_de(nivel, limite), "bomba": False,
          "temperatura": random.uniform(23, 26), "umidade": random.uniform(55, 65), "luz": 8.0,
-         "ultimo_evento": None, "t_hist": 0.0}
+         "ultimo_evento": None, "t_hist": 0.0, "t_amostra": 0.0, "inicio": time.time(), "seq": 0,
+         "boot": random.randint(1, 40)}
     print(f"{torre}: simulando no {'banco REAL' if producao else 'emulador local'}. Ctrl+C para parar.")
     while True:
         try:
@@ -98,6 +99,28 @@ def main():
         except Exception as erro:  # Wi-Fi oscilando, 401 ou 5xx: registra e tenta de novo, sem derrubar o plano B
             print(f"falha, tentando de novo em {ESTADO_A_CADA} s: {erro}")
         time.sleep(ESTADO_A_CADA)
+
+
+def diagnostico_simulado(s):
+    """O que o firmware/src/diagnostico.py manda, inventado, para a aba Diagnóstico do dashboard."""
+    up = int(time.time() - s["inicio"])
+    bloco = random.randint(30, 52) * 1024
+    m = {"boot": s["boot"], "uptime": up, "causa": "pwron", "suspeita": "energia: desligou ou brownout (simulado)",
+         "heapLivre": random.randint(40, 60) * 1024, "idfLivre": bloco + 20000, "idfBloco": bloco, "idfMin": 24 * 1024,
+         "flashLivre": 1200 * 1024, "rssi": random.randint(-80, -55), "wifiQuedas": up // 600, "reqOk": up // 3,
+         "reqFalha": up // 90, "erros": {"memoria": up // 200, "timeout": up // 300} if up > 300 else None,
+         "latMedia": random.randint(900, 1800), "latMax": random.randint(2000, 6000), "lacoMax": random.randint(20, 400),
+         "fase": "ocioso", "faseS": 0, "versao": "simulado", "ts": firebase.AGORA_SERVIDOR}
+    extra = {"diag": m}
+    if s["seq"] == 0:
+        extra["boots/%05d" % s["boot"]] = {"ts": firebase.AGORA_SERVIDOR, "boot": s["boot"], "causa": "pwron",
+                                            "suspeita": m["suspeita"], "foraS": 12, "anterior": {"u": 3400, "f": "PATCH / tls"}}
+    if time.time() - s["t_amostra"] >= 60:
+        s["t_amostra"] = time.time()
+        s["seq"] += 1
+        extra["logs/%05d-%05d" % (s["boot"], s["seq"])] = {"ts": firebase.AGORA_SERVIDOR, "k": "amostra", "b": s["boot"],
+                                                            "u": up, **{k: m[k] for k in ("idfBloco", "idfMin", "heapLivre", "rssi", "latMax", "lacoMax", "flashLivre")}}
+    return extra
 
 
 def ciclo(fb, s, rapido):
@@ -124,7 +147,7 @@ def ciclo(fb, s, rapido):
     leitura = {"nivel": nivel, "temperatura": round(s["temperatura"], 1), "umidade": round(s["umidade"]),
                "luz": round(s["luz"]), "som": round(som), "vibracao": round(vibracao)}
     fb.enviar_estado({**leitura, "limite": s["limite"], "estado": s["estado"], "bombaLigada": s["bomba"],
-                      "simulado": True}, rssi=-60)
+                      "simulado": True}, rssi=-60, extra=diagnostico_simulado(s))
     if time.time() - s["t_hist"] >= (5 if rapido else HISTORICO_A_CADA):
         fb.gravar_historico(leitura)
         s["t_hist"] = time.time()

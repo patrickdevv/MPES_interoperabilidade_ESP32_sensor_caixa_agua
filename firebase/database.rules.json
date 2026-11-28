@@ -52,6 +52,24 @@
             }
           }
         },
+        "diag": {
+          ".write": "auth != null && root.child('acesso/placas').child(auth.uid).val() === $torre",
+          ".validate": "newData.hasChildren(['boot', 'uptime'])"
+        },
+        "boots": {
+          ".indexOn": ["ts"],
+          "$id": {
+            ".write": "auth != null && root.child('acesso/placas').child(auth.uid).val() === $torre",
+            ".validate": "newData.hasChildren(['ts', 'causa'])"
+          }
+        },
+        "logs": {
+          ".indexOn": ["ts"],
+          "$id": {
+            ".write": "auth != null && root.child('acesso/placas').child(auth.uid).val() === $torre",
+            ".validate": "newData.hasChildren(['ts', 'k'])"
+          }
+        },
         "config": {
           ".write": "auth != null && (root.child('acesso/admins').child(auth.uid).val() === true || root.child('acesso/placas').child(auth.uid).val() === $torre)",
           ".validate": "newData.hasChildren(['limite', 'atualizadoEm', 'origem'])",

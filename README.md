@@ -20,10 +20,12 @@ Uma administradora de condomínios acompanha de longe o nível da caixa d'água 
 | `firmware/src/app.py` | Firmware da placa (o `main.py` só importa o `app`, que vai compilado) |
 | `firmware/src/apds9960.py`, `vibracao_som.py` | Drivers: luz, proximidade e gestos; vibração e ruído |
 | `firmware/src/firebase.py` | Cliente do Firebase da placa (login, estado, histórico, eventos, limite, comandos) |
+| `firmware/src/diagnostico.py` | Diagnóstico: rastro na RTC, log na flash, causa de cada reinício e métricas no Firebase |
+| `firmware/monitorar_serial.py`, `firmware/baixar_log.sh` | No computador: grava a serial com hora (brownout, resets) e copia o log da flash |
 | `firmware/src/config.example.py` | Modelo do `config.py` (Wi-Fi, hotspot, torre e conta da placa) |
 | `firmware/gravar.sh` | Compila os módulos com `mpy-cross` e grava a placa |
 | `dashboard/` | Sistema web: capa, login, painel em tempo real, dados, gráficos e comandos |
-| `firebase/` | Regras de acesso do banco, teste das regras, simulador e emulador local |
+| `firebase/` | Regras de acesso do banco, teste das regras, simulador, emulador local e `baixar_diagnostico.py` |
 | `docs/` | Especificação e tabela de testes |
 | `testes/` | Testes automáticos das regras do firmware e do sistema web |
 
@@ -56,7 +58,7 @@ Gravar: `firmware/gravar.sh /dev/cu.usbserial-XXXX` (a porta é obrigatória; `m
 | Controle | Função |
 |---|---|
 | Slider | Nível da água (0 a 100%) |
-| Botão: clique | Próxima tela (Nível, Ambiente, Bomba, Limite, Conexão, Alarmes) |
+| Botão: clique | Próxima tela (Nível, Ambiente, Bomba, Limite, Conexão, Alarmes, Diag) |
 | Botão: segurar 1 s | Reconhece o alarme; na tela Limite, limite + 5; na tela Conexão, troca a rede |
 | Gestos | Direita/esquerda: próxima/anterior; cima: reconhece o alarme; na tela Limite, cima/baixo ajustam o limite |
 | Proximidade | Acende o display; ele apaga após 60 s sem ninguém e sem alarme pendente |
@@ -87,13 +89,38 @@ Login → Painel (torres em tempo real, online/offline, alerta ativo) e Dados (g
 
 Cada placa é uma torre (`torre-a`, `torre-b`) e entra no Firebase com a conta dela. Para uma torre nova, crie a conta da placa no Authentication, ligue o UID dela à torre em `/acesso/placas` pelo console ou pela CLI (formato em `firebase/acesso.example.json`) e grave a placa com um `config.py` cujo `DISPOSITIVO_ID` seja essa torre. O painel mostra a torre assim que ela entra no `/acesso`.
 
+## Diagnóstico: por que a placa fica offline
+
+A placa registra sozinha o que a derruba, separando **energia**, **Wi-Fi**, **memória**, **armazenamento** e **travamento** (detalhes no topo de `firmware/src/diagnostico.py`):
+
+| Onde | O que guarda | Sobrevive a |
+|---|---|---|
+| RTC da placa (rastro) | A fase da rede agora (`PATCH / tls`, `dns ...`, `sem wifi`), o uptime, a memória, o sinal e o motivo de um reinício pedido | Watchdog, `machine.reset()` e pânico (some sem energia) |
+| Flash (`diag.log`, `diag.1.log`, `erro.log`) | Uma linha JSON por evento e uma amostra por minuto, até 2 × 16 KB | Tudo, inclusive falta de energia |
+| Firebase `devices/{torre}/diag`, `boots/`, `logs/` | O diagnóstico ao vivo (15 s), um registro por boot com a causa e o log | Vai junto do PATCH do estado, sem conexão a mais |
+
+**A causa de cada reinício** (`boots/` e a aba Diagnóstico): `pwron` = a energia caiu ou houve brownout; `wdt` = travou, e o rastro diz em que fase; `soft` com motivo = a própria placa reiniciou (nuvem parada 2,5 min, exceção, thread de rede morta); `soft` sem motivo = pânico. O `foraS` diz quanto tempo ela ficou fora: segundos indicam brownout, e minutos indicam que alguém desligou.
+
+**Eventos** (`logs/`): `boot`, `wifi_tentando`, `wifi_conectou` (tempo, RSSI, canal), `wifi_caiu` (o motivo do ESP-IDF: `sinal_sumiu`, `rede_nao_encontrada`, `senha_errada`...), `nuvem_caiu`/`nuvem_voltou`, `req_falha` (classe `memoria`, `dns`, `timeout`, `tls`, `conexao`..., com a memória na hora), `req_lenta`, `rede_presa` (requisição há mais de 20 s), `laco_parou` (o laço principal parado mais de 1,5 s), `excecao`, `reinicio` e `amostra` (a cada minuto: maior bloco livre para o TLS, heap, flash, RSSI, latência, laço, temperatura do chip).
+
+Como investigar:
+
+1. **Publicar as regras novas antes de gravar o firmware 1.1.0** (`npx firebase-tools deploy --only database`). Se a placa nova encontrar as regras antigas, ela manda o estado sem o diagnóstico (nunca fica offline por causa dele), e o diagnóstico só fica guardado na flash.
+2. **Dashboard, aba Diagnóstico**: as pistas, os indicadores, o gráfico das amostras (memória, sinal, latência, laço, heap), os reinícios e o log da placa. O botão "Baixar JSON" leva tudo para analisar fora.
+3. **No computador**: `EMAIL_ADMIN=... SENHA_ADMIN=... python3 firebase/baixar_diagnostico.py torre-a` baixa, salva em `logs/` (JSON e CSV) e imprime o resumo e as pistas.
+4. **Energia**: `python3 firmware/monitorar_serial.py /dev/cu.usbserial-XXXX` grava a serial com a hora e marca `Brownout detector was triggered` e o motivo de cada reset da ROM, que o firmware não consegue separar de um desligamento. O USB também alimenta a placa: para testar a fonte de verdade, use um hub com fonte própria.
+5. **Sem nuvem nenhuma**: `firmware/baixar_log.sh /dev/cu.usbserial-XXXX` copia o `diag.log` e o `erro.log` da flash, e `python3 firebase/baixar_diagnostico.py --arquivo logs/placa-.../diag.log` faz o resumo.
+6. **Na placa**: a tela Diag mostra o boot e a causa, o uptime e as quedas do Wi-Fi, o maior bloco livre e o mínimo já visto, a flash, as falhas da nuvem e a fase da rede.
+
+O módulo de diagnóstico ocupa um pouco da RAM (o código compilado, perto de 10 KB). Se a memória para o TLS piorar, o próprio diagnóstico mostra isso no `idfBloco`.
+
 ## Testes
 
 Tabela de testes com as placas: [`docs/testes.md`](docs/testes.md). Testes automáticos, da raiz do repositório, sem a placa e sem tocar no banco real:
 
 ```bash
-python3 -m unittest discover testes   # firmware: estado com histerese, bar graph e alarmes
-node --test                           # sistema web: estado e tampa
+python3 -m unittest discover testes   # firmware: estado com histerese, bar graph, alarmes e diagnóstico
+node --test                           # sistema web: estado, tampa e pistas do diagnóstico
 python3 firebase/testar_regras.py     # regras de acesso do banco, com o emulador local de pé
 ```
 

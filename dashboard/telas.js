@@ -1,6 +1,6 @@
 // O Painel e os Dados, desenhados a partir dos dados do banco. Carregado só quando a pessoa entra no sistema.
 import { nomeTorre, hora, horaSeg, relativo, esc, num, icone, caixa, atualizarCaixa, desenharGrafico } from "./visual.js";
-import { estadoPorNivel, tampaAberta } from "./regras.js";
+import { estadoPorNivel, tampaAberta, categoriaReinicio, pistasDiagnostico, BLOCO_TLS } from "./regras.js";
 
 const $ = (id) => document.getElementById(id);
 const ROTULO = { normal: "Normal", alerta: "Atenção", critico: "Crítico", offline: "Sem sinal" };
@@ -212,4 +212,89 @@ export function dados(lista, ctx, st) {
   }).join("");
 }
 
-export function invalidarGrafico() { chaveGrafico = ""; }
+export function invalidarGrafico() { chaveGrafico = ""; chaveDiag = ""; }
+
+// ------------------------------------------------------------ Diagnóstico: por que a placa fica offline
+const CAUSA = { energia: ["Energia", "critico"], travamento: ["Travou", "critico"], reinicio: ["Reinício próprio", "alerta"], panico: ["Pânico", "critico"] };
+const LOG = {
+  boot: ["Ligou", "var(--acao)"], wifi_tentando: ["Tentando o Wi-Fi", "var(--apagado)"], wifi_conectou: ["Wi-Fi conectou", "#12A57A"],
+  wifi_caiu: ["Wi-Fi caiu", "#E5484D"], nuvem_caiu: ["Nuvem caiu", "#E5484D"], nuvem_voltou: ["Nuvem voltou", "#12A57A"],
+  req_falha: ["Requisição falhou", "#F5A524"], req_lenta: ["Requisição lenta", "#F5A524"], laco_parou: ["Laço parado", "#F5A524"],
+  rede_presa: ["Rede presa", "#E5484D"], reinicio: ["Reinício pedido", "#E5484D"], excecao: ["Exceção", "#E5484D"],
+};
+const METRICAS_DIAG = {
+  idfBloco: { titulo: "Maior bloco livre (memória do TLS)", unidade: " KB", casas: 0, conv: (v) => v / 1024, limite: BLOCO_TLS / 1024 },
+  rssi: { titulo: "Sinal do Wi-Fi", unidade: " dBm", casas: 0, conv: (v) => v },
+  latMax: { titulo: "Requisição mais lenta do minuto", unidade: " ms", casas: 0, conv: (v) => v },
+  lacoMax: { titulo: "Maior parada do laço principal", unidade: " ms", casas: 0, conv: (v) => v },
+  heapLivre: { titulo: "Heap livre do Python", unidade: " KB", casas: 0, conv: (v) => v / 1024 },
+};
+const kb = (v) => (v == null ? "--" : `${Math.round(v / 1024)} KB`);
+const duracao = (s) => (s == null ? "--" : s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : s < 86400 ? `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min` : `${Math.floor(s / 86400)} d ${Math.floor((s % 86400) / 3600)} h`);
+const detalhes = (l) => Object.entries(l).filter(([k, v]) => !["id", "k", "b", "u", "t", "ts"].includes(k) && v != null && v !== "")
+  .map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ");
+let chaveDiag = "";
+
+export function diagnostico(lista, ctx, st) {
+  if (!st.diagTorre || !lista.some((c) => c.id === st.diagTorre)) st.diagTorre = lista[0]?.id || null;
+  const botoes = lista.map((c) => `<button data-diag-torre="${esc(c.id)}" aria-pressed="${c.id === st.diagTorre}"><i style="background:${c.cor}"></i>${esc(nomeTorre(c.id))}</button>`).join("");
+  if ($("diagTorres").innerHTML !== botoes) $("diagTorres").innerHTML = botoes;
+  const c = lista.find((x) => x.id === st.diagTorre);
+  if (!ctx.acessoPronto || (c && !c.diagPronto)) {
+    $("diagPistas").innerHTML = esq("width: 70%", "esq-linha");
+    $("diagKpis").innerHTML = '<div class="esq"></div>'.repeat(8);
+    return;
+  }
+  if (!c) { $("diagPistas").textContent = "Nenhuma torre cadastrada ainda."; $("diagKpis").innerHTML = ""; return; }
+  const d = c.diag, boots = c.boots || [], logs = c.logs || [];
+
+  // pistas: o que os dados apontam, e se o diagnóstico está velho
+  const idade = d?.ts ? ctx.agora() - d.ts : null;
+  const velho = idade != null && idade > 60e3 ? `<p class="diag-velho">Diagnóstico de ${hora(d.ts)}: a placa não manda há ${relativo(idade).replace("há ", "")}. O que aconteceu nesse tempo chega quando ela voltar (fica guardado na flash).</p>` : "";
+  $("diagPistas").innerHTML = (d ? "" : '<p class="vazio">Esta placa ainda não mandou diagnóstico. Grave o firmware 1.1.0 e publique as regras novas.</p>') + velho +
+    `<ul>${pistasDiagnostico(boots, logs, d).map((p) => `<li class="${p.nivel}">${esc(p.texto)}</li>`).join("")}</ul>`;
+
+  const cat = categoriaReinicio(d?.causa, d?.suspeita);
+  const erros = d?.erros ? Object.entries(d.erros).map(([k, v]) => `${k} ${v}`).join(", ") : "sem falhas";
+  $("diagKpis").innerHTML = [
+    ["Ligada há", duracao(d?.uptime), `boot ${d?.boot ?? "--"} · firmware ${d?.versao || "--"}`, false],
+    ["Último reinício", CAUSA[cat]?.[0] || d?.causa || "--", d?.suspeita || "", cat === "energia" || cat === "travamento" || cat === "panico"],
+    ["Memória do TLS", kb(d?.idfBloco), `maior bloco livre · mín. já visto ${kb(d?.idfMin)}`, d?.idfBloco != null && d.idfBloco < BLOCO_TLS],
+    ["Heap e flash", kb(d?.heapLivre), `heap Python livre · flash ${kb(d?.flashLivre)}`, d?.flashLivre != null && d.flashLivre < 64 * 1024],
+    ["Wi-Fi", d?.rssi == null ? "--" : `${d.rssi} dBm`, `${d?.wifiQuedas ?? 0} queda(s)${d?.wifiMotivo ? " · " + d.wifiMotivo : ""}${d?.ssid ? " · " + d.ssid + (d.canal ? " canal " + d.canal : "") : ""}`, d?.rssi != null && d.rssi <= -78],
+    ["Nuvem", `${d?.reqFalha ?? 0} falha(s)`, `${d?.reqOk ?? 0} ok · ${erros}`, !!d?.reqFalha && d.reqFalha > (d.reqOk || 0) / 20],
+    ["Latência", d?.latMedia == null ? "--" : `${d.latMedia} ms`, `média do minuto · máx. ${d?.latMax ?? "--"} ms`, d?.latMax >= 5000],
+    ["Laço e rede", d?.lacoMax == null ? "--" : `${d.lacoMax} ms`, `maior parada do laço · rede: ${d?.fase || "--"}${d?.faseS ? ` há ${d.faseS} s` : ""}`, d?.lacoMax >= 1500],
+  ].map(([r, v, sub, ruim]) => `<div class="${ruim ? "ruim" : ""}"><small>${r}</small><strong>${esc(v)}</strong><br><span>${esc(sub)}</span></div>`).join("");
+
+  // gráfico das amostras (uma por minuto)
+  const m = METRICAS_DIAG[st.diagMetrica] || METRICAS_DIAG.idfBloco;
+  const amostras = logs.filter((l) => l.k === "amostra" && l.ts && l[st.diagMetrica] != null);
+  const fim = ctx.agora(), ini = amostras.length ? Math.min(amostras[0].ts, fim - 15 * 60e3) : fim - 60 * 60e3;
+  $("diagTitulo").textContent = `${m.titulo} · ${nomeTorre(c.id)}`;
+  const chave = [c.id, st.diagMetrica, amostras.length, amostras.at(-1)?.ts, Math.floor(fim / 60e3), innerWidth].join("|");
+  if (chave !== chaveDiag) {
+    const animar = !chaveDiag.startsWith(`${c.id}|${st.diagMetrica}|`);
+    chaveDiag = chave;
+    desenharGrafico($("diagGrafico"), $("diagDica"), [{ nome: nomeTorre(c.id), cor: c.cor, limite: m.limite,
+      pontos: amostras.map((l) => ({ t: l.ts, v: m.conv(Number(l[st.diagMetrica])) })) }], { ...m, ini, fim, animar });
+  }
+
+  // reinícios
+  $("diagBoots").innerHTML = !boots.length ? '<tr><td colspan="6" class="vazio">Nenhum reinício registrado ainda.</td></tr>' : [...boots].reverse().map((b) => {
+    const k = categoriaReinicio(b.causa, b.suspeita), [rot, cls] = CAUSA[k] || [b.causa, "offline"];
+    const ant = b.anterior || {};
+    return `<tr><td>${b.inicio || b.ts ? horaSeg(b.inicio || b.ts) + " " + new Date(b.inicio || b.ts).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "--"}</td>` +
+      `<td class="forte">${esc(b.boot)}</td><td><span class="chip ${cls}" style="padding:4px 9px;font-size:12px">${esc(rot)}</span></td>` +
+      `<td>${duracao(b.foraS)}</td><td>${ant.u != null ? "ligada " + duracao(ant.u) : "--"}${ant.f ? ` · ${esc(ant.f)}` : ""}</td>` +
+      `<td class="quebra">${esc(b.suspeita || "")}${b.excecao ? `<br><small>${esc(String(b.excecao).trim().split("\n").at(-1))}</small>` : ""}</td></tr>`;
+  }).join("");
+
+  // log da placa (sem as amostras, que estão no gráfico)
+  const evs = logs.filter((l) => l.k !== "amostra").reverse().slice(0, 120);
+  $("diagLogs").innerHTML = !evs.length ? '<li class="vazio">Nenhum evento ainda.</li>' : evs.map((l) => {
+    const [txt, cor] = LOG[l.k] || [String(l.k).replaceAll("_", " "), "var(--apagado)"];
+    return `<li><span class="ponto" style="background:${cor}"></span><div><strong>${esc(txt)}</strong><small>${esc(detalhes(l))}</small></div>` +
+      `<time title="boot ${esc(l.b)}, ${esc(l.u)} s ligada">${l.ts ? horaSeg(l.ts) : ""}</time></li>`;
+  }).join("");
+}

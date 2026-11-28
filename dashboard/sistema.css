@@ -1,4 +1,4 @@
-/* Nível · o sistema: topo, Painel e Dados. Vem depois do capa.css */
+/* Nível · o sistema: topo, Painel, Dados e Diagnóstico. Vem depois do capa.css */
 
 /* ------------------------------------------------------------ o sistema */
 .app-topo { background: var(--sup); border-bottom: 1px solid var(--linha); position: sticky; top: 0; z-index: 10; }
@@ -115,14 +115,14 @@ input[type="range"] { accent-color: var(--acao); width: 100%; }
 .legenda i { width: 16px; height: 3px; border-radius: 2px; }
 .grafico-caixa { position: relative; }
 .grafico-esq { position: absolute; inset: 0; border-radius: 14px; }
-#grafico { width: 100%; height: 300px; display: block; touch-action: pan-y; }
-#grafico path.linha { stroke-dasharray: 1; stroke-dashoffset: 1; animation: desenha 1.1s var(--chega) forwards; }
+:is(#grafico, #diagGrafico) { width: 100%; height: 300px; display: block; touch-action: pan-y; }
+:is(#grafico, #diagGrafico) path.linha { stroke-dasharray: 1; stroke-dashoffset: 1; animation: desenha 1.1s var(--chega) forwards; }
 @keyframes desenha { to { stroke-dashoffset: 0; } }
-#grafico .grade-l { stroke: var(--grade); }
-#grafico .eixo { font: 500 12px Inter, sans-serif; fill: var(--apagado); }
-#grafico .mira { stroke: var(--apagado); stroke-dasharray: 3 4; }
-#grafico .vazio-t { font: 600 14px Inter, sans-serif; fill: var(--apagado); }
-#grafico .ponta { fill: var(--sup); }
+:is(#grafico, #diagGrafico) .grade-l { stroke: var(--grade); }
+:is(#grafico, #diagGrafico) .eixo { font: 500 12px Inter, sans-serif; fill: var(--apagado); }
+:is(#grafico, #diagGrafico) .mira { stroke: var(--apagado); stroke-dasharray: 3 4; }
+:is(#grafico, #diagGrafico) .vazio-t { font: 600 14px Inter, sans-serif; fill: var(--apagado); }
+:is(#grafico, #diagGrafico) .ponta { fill: var(--sup); }
 .dica { position: absolute; min-width: 150px; padding: 8px 10px; border-radius: 12px; background: var(--dica-fundo); color: var(--dica-texto); font-size: 12px; pointer-events: none;
   display: grid; gap: 2px; box-shadow: 0 14px 30px -12px var(--sombra); z-index: 2; }
 .dica time { font-weight: 700; opacity: .7; }
@@ -146,6 +146,21 @@ td.forte { font-weight: 700; }
 .lista-eventos strong { display: block; font-size: 14px; }
 .lista-eventos small { font-size: 13px; color: var(--apagado); }
 .lista-eventos time { font-size: 13px; color: var(--apagado); white-space: nowrap; }
+
+/* diagnóstico */
+.diag-pistas { padding: 16px 20px; }
+.diag-pistas ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.diag-pistas li { padding: 10px 12px 10px 14px; border-radius: 12px; font-size: 14px; font-weight: 500; border-left: 4px solid var(--apagado); background: var(--fundo); }
+.diag-pistas li.ruim { border-left-color: var(--critico); background: var(--critico-fundo); color: var(--critico-texto); }
+.diag-pistas li.atencao { border-left-color: var(--atencao); background: var(--atencao-fundo); color: var(--atencao-texto); }
+.diag-pistas li.ok { border-left-color: var(--ok); background: var(--ok-fundo); color: var(--ok-texto); }
+.diag-velho { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--critico-texto); }
+.diag-kpis > div.ruim { border-color: var(--critico-borda); }
+.diag-kpis > div.ruim strong { color: var(--critico-texto); }
+.diag-kpis strong { font-size: 21px; }
+td.quebra { white-space: normal; min-width: 220px; }
+td.quebra small { color: var(--apagado); }
+#diagLogs small { word-break: break-word; }
 
 @media (max-width: 900px) {
   .resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -171,12 +186,12 @@ td.forte { font-weight: 700; }
 
   /* as abas viram a barra de navegação de baixo */
   .abas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: auto; gap: 8px;
-    display: grid; grid-template-columns: 1fr 1fr; padding: 6px 16px calc(6px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 16px calc(6px + env(safe-area-inset-bottom));
     background: var(--sup); box-shadow: 0 -8px 24px -18px var(--sombra);
     border-top: 1px solid var(--linha); view-transition-name: abas-app; }
   .abas a { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 0; min-height: 54px; font-size: 12px; font-weight: 600; border-bottom: 0; }
   .abas a[aria-current="page"] { color: var(--acao); border-bottom-color: transparent; }
-  .aba-ic { display: block; width: 22px; height: 22px; padding: 4px 20px; box-sizing: content-box; border-radius: 999px; transition: background .25s; }
+  .aba-ic { display: block; width: 22px; height: 22px; padding: 4px 16px; box-sizing: content-box; border-radius: 999px; transition: background .25s; }
   .abas a[aria-current="page"] .aba-ic { background: var(--realce-fundo); }
   .pagina { padding: 18px 16px calc(96px + env(safe-area-inset-bottom)); gap: 16px; }
   .app-topo:has(#seloLocal:not([hidden])) ~ .pagina { padding-top: 38px; }
@@ -197,9 +212,12 @@ td.forte { font-weight: 700; }
   .alerta-ativo, .comandos { padding: 16px; }
 
   /* dados */
-  #vistaDados .cabeca-app { flex-wrap: nowrap; align-items: flex-start; }
-  #vistaDados .cabeca-app > div { min-width: 0; }
-  #csv { flex: none; }
+  :is(#vistaDados, #vistaDiag) .cabeca-app { flex-wrap: nowrap; align-items: flex-start; }
+  :is(#vistaDados, #vistaDiag) .cabeca-app > div { min-width: 0; }
+  #csv, #baixarDiag { flex: none; }
+  .diag-metricas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+  .diag-metricas button { padding: 8px 2px; font-size: 12px; }
+  .diag-pistas { padding: 14px; }
   /* numa linha só (nowrap), a coluna não alarga com os botões das torres, que rolam de lado */
   .filtros { padding: 10px; gap: 10px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   .divisor { display: none; }
@@ -213,7 +231,7 @@ td.forte { font-weight: 700; }
   .resumo > div { padding: 12px 14px; min-height: 0; border-radius: 14px; }
   .resumo strong { font-size: 21px; }
   .grafico-cartao, .leituras, .eventos { padding: 16px; }
-  #grafico { height: 240px; }
+  :is(#grafico, #diagGrafico) { height: 240px; }
   table { font-size: 13px; }
   th, td { white-space: nowrap; }
   th { padding: 9px 10px; }

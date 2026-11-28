@@ -25,6 +25,7 @@ export function iniciar({ local, aoUsuario, aoMudar }) {
 
   const caixas = new Map(); // torre -> { id, cor, latest, status, config, historico, historicoPronto, eventos, comandos, estado, el, parar[] }
   let desvio = 0, pararAcesso = null, acessoPronto = false, historico = null; // historico: o período em ms, quando a aba Dados pediu
+  let diagAtivo = false; // o diagnóstico (diag, boots, logs) só desce quando a aba Diagnóstico abre
 
   onValue(ref(db, ".info/serverTimeOffset"), (s) => { desvio = s.val() || 0; });
   const agora = () => Date.now() + desvio;
@@ -47,6 +48,18 @@ export function iniciar({ local, aoUsuario, aoMudar }) {
       aoMudar();
     });
   }
+  // o que o firmware/src/diagnostico.py manda: o diagnóstico ao vivo, os reinícios e o log da placa
+  function assinarDiag(c) {
+    const b = `devices/${c.id}`;
+    const lista = (snap) => { const r = []; snap.forEach((f) => { r.push({ id: f.key, ...f.val() }); }); return r; };
+    let faltam = 3;
+    const pronto = () => { if (faltam > 0 && --faltam === 0) c.diagPronto = true; aoMudar(); };
+    c.pararDiag = [
+      onValue(ref(db, `${b}/diag`), (s) => { c.diag = s.val(); pronto(); }),
+      onValue(query(ref(db, `${b}/boots`), orderByChild("ts"), limitToLast(30)), (s) => { c.boots = lista(s); pronto(); }),
+      onValue(query(ref(db, `${b}/logs`), orderByChild("ts"), limitToLast(400)), (s) => { c.logs = lista(s); pronto(); }),
+    ];
+  }
   function assinar(t) {
     const c = { id: t, cor: COR_TORRE[caixas.size % COR_TORRE.length], latest: undefined, status: undefined, config: null,
       historico: [], historicoPronto: false, eventos: [], comandos: [], estado: null, parar: [] };
@@ -59,10 +72,12 @@ export function iniciar({ local, aoUsuario, aoMudar }) {
     c.parar.push(onValue(query(ref(db, `${b}/events`), orderByChild("ts"), limitToLast(40)), (s) => { c.eventos = lista(s); aoMudar(); }));
     c.parar.push(onValue(query(ref(db, `${b}/commands`), orderByChild("criadoEm"), limitToLast(8)), (s) => { c.comandos = lista(s); aoMudar(); }));
     if (historico) assinarHistorico(c);
+    if (diagAtivo) assinarDiag(c);
   }
   function remover(t, c) {
     c.parar.forEach((p) => p());
     if (c.pararHist) c.pararHist();
+    c.pararDiag?.forEach((p) => p());
     c.el?.remove();
     caixas.delete(t);
   }
@@ -71,6 +86,7 @@ export function iniciar({ local, aoUsuario, aoMudar }) {
     pararAcesso = null;
     acessoPronto = false;
     historico = null;
+    diagAtivo = false;
     for (const [t, c] of caixas) remover(t, c);
   }
 
@@ -99,6 +115,11 @@ export function iniciar({ local, aoUsuario, aoMudar }) {
       if (historico === periodoMs) return;
       historico = periodoMs;
       for (const c of caixas.values()) { c.historicoPronto = false; assinarHistorico(c); }
+    },
+    diagnostico() {
+      if (diagAtivo) return;
+      diagAtivo = true;
+      for (const c of caixas.values()) assinarDiag(c);
     },
     renovarHistorico() { if (historico) for (const c of caixas.values()) assinarHistorico(c); },
     comando: (torre, tipo, valor, email) =>

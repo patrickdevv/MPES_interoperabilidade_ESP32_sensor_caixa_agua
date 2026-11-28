@@ -1,4 +1,4 @@
-// Nível: o sistema web das caixas d'água. Rotas: #/ capa (pública), #/entrar login, #/painel e #/dados (só com login).
+// Nível: o sistema web das caixas d'água. Rotas: #/ capa (pública), #/entrar login, #/painel, #/dados e #/diagnostico (só com login).
 // A capa abre leve: o Firebase (banco.js) e as telas do sistema (telas.js) só são baixados quando precisam.
 import { logo, caixa, atualizarCaixa, icone, nomeTorre } from "./visual.js";
 
@@ -8,7 +8,7 @@ const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 const PERIODOS = { "15min": 15 * 60e3, "1h": 60 * 60e3, "24h": 24 * 60 * 60e3 };
 const semMovimento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 // usuario: undefined enquanto não se sabe se há sessão, null sem login
-const st = { usuario: undefined, alvo: null, filtro: "todas", metrica: "nivel", periodo: "1h", som: false, tela: null, vista: null, semAcesso: false };
+const st = { usuario: undefined, alvo: null, filtro: "todas", metrica: "nivel", periodo: "1h", som: false, tela: null, vista: null, semAcesso: false, diagTorre: null, diagMetrica: "idfBloco" };
 let banco = null, carregandoBanco = null, telas = null, carregandoTelas = null, quadro = 0, audio = null;
 
 if (LOCAL) { $("seloLocal").hidden = false; $("seloLocalLogin").hidden = false; }
@@ -67,7 +67,7 @@ function trocar(mudar, entreTelas) {
 }
 function rota() {
   const r = location.hash.replace(/^#\/?/, "");
-  const doSistema = r === "painel" || r === "dados";
+  const doSistema = r === "painel" || r === "dados" || r === "diagnostico";
   if (doSistema || r === "entrar") carregarBanco();
   if (doSistema) carregarTelas().then(agendar);
   if (doSistema && st.usuario === null) { location.replace("#/entrar"); return; }
@@ -83,10 +83,11 @@ function rota() {
     $("telaApp").hidden = tela !== "app";
     $("vistaPainel").hidden = vista !== "painel";
     $("vistaDados").hidden = vista !== "dados";
-    for (const [aba, v] of [["abaPainel", "painel"], ["abaDados", "dados"]]) {
+    $("vistaDiag").hidden = vista !== "diagnostico";
+    for (const [aba, v] of [["abaPainel", "painel"], ["abaDados", "dados"], ["abaDiag", "diagnostico"]]) {
       if (vista === v) $(aba).setAttribute("aria-current", "page"); else $(aba).removeAttribute("aria-current");
     }
-    document.title = { capa: "Nível · controle completo da água do condomínio", login: "Entrar · Nível", app: (vista === "dados" ? "Dados" : "Painel") + " · Nível" }[tela];
+    document.title = { capa: "Nível · controle completo da água do condomínio", login: "Entrar · Nível", app: ({ dados: "Dados", diagnostico: "Diagnóstico" }[vista] || "Painel") + " · Nível" }[tela];
     st.tela = tela; st.vista = vista;
     if (entreTelas) scrollTo(0, 0);
     telas?.invalidarGrafico();
@@ -122,7 +123,8 @@ $("esqueci").addEventListener("click", async () => {
 $("sair").addEventListener("click", async () => {
   await banco.sair();
   st.alvo = null;
-  for (const id of ["kpis", "alvo", "comandos", "filtroTorres", "resumo", "legenda", "tabela", "eventos", "grafico", "alertaAtivo"]) $(id).innerHTML = "";
+  for (const id of ["kpis", "alvo", "comandos", "filtroTorres", "resumo", "legenda", "tabela", "eventos", "grafico", "alertaAtivo",
+    "diagTorres", "diagPistas", "diagKpis", "diagGrafico", "diagBoots", "diagLogs"]) $(id).innerHTML = "";
   $("torres").innerHTML = '<p class="vazio" id="semTorres" hidden></p>';
   $("mensagem").value = "";
   location.hash = "#/";
@@ -154,6 +156,10 @@ function desenhar() {
   if (st.vista === "dados") {
     banco?.historico(PERIODOS[st.periodo]); // o histórico só desce quando a aba Dados abre
     telas.dados(lista, ctx, st);
+  }
+  if (st.vista === "diagnostico") {
+    banco?.diagnostico(); // o diagnóstico só desce quando a aba abre
+    telas.diagnostico(lista, ctx, st);
   }
 }
 
@@ -230,6 +236,27 @@ $("csv").addEventListener("click", () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["﻿" + linhas.join("\n")], { type: "text/csv;charset=utf-8" }));
   a.download = `nivel-historico-${st.periodo}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+});
+
+// ------------------------------------------------------------ diagnóstico: torre, métrica e o JSON para analisar fora
+$("diagTorres").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-diag-torre]");
+  if (b) { st.diagTorre = b.dataset.diagTorre; telas?.invalidarGrafico(); agendar(); }
+});
+document.querySelectorAll("[data-diag-metrica]").forEach((b) => b.addEventListener("click", () => {
+  st.diagMetrica = b.dataset.diagMetrica;
+  document.querySelectorAll("[data-diag-metrica]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  telas?.invalidarGrafico(); agendar();
+}));
+$("baixarDiag").addEventListener("click", () => {
+  const c = banco?.caixas.get(st.diagTorre);
+  if (!c) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ torre: c.id, baixadoEm: new Date(banco.agora()).toISOString(), diag: c.diag, boots: c.boots, logs: c.logs }, null, 1)], { type: "application/json" }));
+  a.download = `diagnostico-${c.id}.json`;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
