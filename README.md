@@ -5,18 +5,35 @@ Simulação de um sensor de nível de caixa d'água com a placa RoboCore BlackBo
 web mostra a caixa d'água animada em tempo real.
 
 ```
- [Placa ESP32] --POST /api/leituras--> [servidor.py + SQLite] --SSE /api/stream--> [Dashboard]
+ [Placa ESP32] --HTTPS, conta da placa--> [Firebase: Authentication + Realtime Database] --tempo real--> [Dashboard]
 ```
 
 ## Rodando
 
-```bash
-python3 servidor/servidor.py      # dashboard em http://localhost:8091 (ou http://<IP do computador>:8091)
-```
+Desde a v0.3.0, cada placa grava direto no Firebase (projeto `caixa-dagua-54c28`) com a conta
+dela, em `devices/{torre}/`. Basta a placa estar num Wi-Fi de 2,4 GHz com internet: ela não
+precisa de nenhum computador por perto. O formato dos dados e as regras de acesso estão na
+[especificação](docs/especificacao.md) e em [`firebase/`](firebase/README.md).
 
-A placa envia cada mudança de nível (no máximo 4 por segundo) e um sinal de vida a cada 5 s.
-O dashboard marca o sensor como **offline** após 15 s sem dados. Sem rede, a placa continua
-funcionando localmente (bar graph, LED e bipes).
+| O que a placa grava | Quando |
+|---|---|
+| `latest` (nível, limite, estado, faixa, temperatura, umidade, luz) e `status` (online, horário do servidor, versão, sinal do Wi-Fi) | a cada 5 s e na hora em que o estado muda |
+| `history` (nível, temperatura, umidade, luz) | a cada 30 s |
+| `events` (`nivel_alerta`, `nivel_critico`, `normalizado`) | ao mudar de estado |
+
+A rede roda numa thread separada: sem internet, o LED, os bipes, o bar graph e o display
+continuam, e o Wi-Fi reconecta sozinho. O rodapé do display mostra `nuvem ok`, `sem nuvem`
+ou `sem wi-fi`.
+
+### Protótipo anterior: servidor local (até a v0.1.0)
+
+O servidor Python e o dashboard abaixo eram a arquitetura antes do Firebase e saem do
+repositório quando o dashboard do Firebase entrar (v0.4.0). O firmware atual não envia mais
+para eles.
+
+```bash
+python3 servidor/servidor.py      # dashboard em http://localhost:8091
+```
 
 ### Várias caixas
 Cada placa é uma caixa d'água, identificada pelo `DISPOSITIVO_ID` do seu `config.py`
@@ -45,7 +62,9 @@ Cada caixa tem seu próprio status online/offline e alerta crítico.
 | `servidor/servidor.py` | Servidor HTTP + SSE, só biblioteca padrão do Python |
 | `servidor/dashboard.html` | Dashboard |
 | `firmware/src/main.py` | Firmware da placa |
-| `firmware/src/config.example.py` | Modelo do `config.py` (Wi-Fi, URL do servidor) |
+| `firmware/src/firebase.py` | Cliente do Firebase da placa (login, estado, histórico, eventos, comandos) |
+| `firmware/src/config.example.py` | Modelo do `config.py` (Wi-Fi, torre e conta da placa no Firebase) |
+| `firebase/` | Regras de acesso do banco e o teste delas |
 
 | Nível (slider) | Bar graph | LED RGB | Buzzer |
 |---|---|---|---|
@@ -68,11 +87,17 @@ SIGNAL → buzzer (+) e GND → buzzer (−). Para trocar o pino, ajuste `PINO_B
 
 ```bash
 mpremote mip install ssd1306          # só na primeira vez
-cp firmware/src/config.example.py firmware/src/config.py   # e edite Wi-Fi / IP do servidor
-mpremote fs cp firmware/src/config.py :config.py + fs cp firmware/src/main.py :main.py + reset
+cp firmware/src/config.example.py firmware/src/config.py   # Wi-Fi, torre e conta da placa no Firebase
+cd firmware/src
+mpremote fs cp config.py :config.py + fs cp firebase.py :firebase.py + fs cp main.py :main.py + reset
 ```
 
-Porta serial no macOS: `/dev/cu.usbserial-*`. A saída serial registra cada mudança de faixa.
+O `config.py` tem as senhas do Wi-Fi e da conta da placa e fica fora do Git. O
+`DISPOSITIVO_ID` precisa ser a torre da conta (`torre-a` ou `torre-b`), senão as regras
+recusam as gravações.
+
+Porta serial no macOS: `/dev/cu.usbserial-*`. A saída serial registra cada mudança de faixa e
+o estado da nuvem.
 
 ## Hardware usado (mapa oficial RoboCore)
 
