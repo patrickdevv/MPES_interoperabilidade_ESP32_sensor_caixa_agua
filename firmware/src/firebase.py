@@ -48,7 +48,7 @@ class ErroFirebase(Exception):
 
 
 class Firebase:
-    def __init__(self, api_key, db_url, email, senha, torre):
+    def __init__(self, api_key, db_url, email, senha, torre, timeout=8):
         self.api_key = api_key
         self.db = db_url.rstrip("/")
         self.email = email
@@ -57,13 +57,17 @@ class Firebase:
         self.token = None
         self.obtido_em = 0
         self.validade_ms = 0
+        # sem tempo limite, uma conexão que trava no meio deixaria a placa esperando para
+        # sempre (F13 / RNF02); com ele, a chamada falha e é tentada de novo depois
+        self.timeout = timeout
 
     # ------------------------------------------------------------ login
     def entrar(self):
         url = ("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="
                + self.api_key)
         corpo = {"email": self.email, "password": self.senha, "returnSecureToken": True}
-        r = requests.post(url, data=json.dumps(corpo), headers={"Content-Type": "application/json"})
+        r = requests.post(url, data=json.dumps(corpo), headers={"Content-Type": "application/json"},
+                          timeout=self.timeout)
         try:
             if r.status_code != 200:
                 raise ErroFirebase("login recusado: %d" % r.status_code)
@@ -84,7 +88,8 @@ class Firebase:
         self._garantir_login()
         url = "%s/devices/%s/%s.json?auth=%s%s" % (self.db, self.torre, caminho, self.token, consulta)
         corpo = json.dumps(dados) if dados is not None else None
-        r = requests.request(metodo, url, data=corpo, headers={"Content-Type": "application/json"})
+        r = requests.request(metodo, url, data=corpo, headers={"Content-Type": "application/json"},
+                             timeout=self.timeout)
         try:
             if r.status_code == 401:
                 self.token = None  # token vencido ou recusado: entra de novo na próxima
