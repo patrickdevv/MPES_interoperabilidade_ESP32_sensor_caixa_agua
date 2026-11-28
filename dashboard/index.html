@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nível · controle completo da água do condomínio</title>
+<meta name="description" content="A Nível dá controle completo do nível de água das caixas de todas as torres do condomínio e avisa quando o nível fica insuficiente.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%230C1A2B'/%3E%3Cpath d='M20 6.5C20 6.5 30.5 18 30.5 24.6A10.5 10.5 0 0 1 9.5 24.6C9.5 18 20 6.5 20 6.5Z' fill='%23fff'/%3E%3Cpath d='M9.6 23.5Q12.5 21 15 23.5T20 23.5T25 23.5T30.4 23.5A10.5 10.5 0 0 1 9.6 23.5Z' fill='%233D7BFF'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<!-- ============================================================ capa (pública) -->
+<div id="telaCapa" hidden>
+  <header class="topo-capa">
+    <div class="envelope">
+      <a class="marca" href="#/" data-logo="claro"><span>Nível</span></a>
+      <nav aria-label="Seções">
+        <a href="#historia">Nossa história</a>
+        <a href="#como">Como funciona</a>
+        <a href="#quem">Para quem</a>
+        <a class="btn escuro pequeno" href="#/entrar">Entrar</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="envelope heroi">
+    <div>
+      <span class="selo"><i></i>Monitoramento de caixas d'água para condomínios</span>
+      <h1>Nenhum condomínio pego de surpresa sem água.</h1>
+      <p>A Nível dá controle completo do nível de água das caixas de todas as torres. Avisa quando o nível fica insuficiente, antes de a água acabar, e guarda o histórico para você agir com antecedência.</p>
+      <div class="acoes">
+        <a class="btn primario" href="#/entrar">Entrar no painel</a>
+        <a class="btn" href="#como">Ver como funciona</a>
+      </div>
+    </div>
+    <div>
+      <div class="cartao vitrine">
+        <div class="vitrine-topo">
+          <div><small>Condomínio Exemplo</small><strong>Caixas d'água agora</strong></div>
+          <span class="chip normal"><i></i>exemplo</span>
+        </div>
+        <div class="vitrine-caixas" id="vitrine"></div>
+        <div class="aviso-flutuante">
+          <span class="chip critico" style="padding: 8px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+          <div><b>Torre A abaixo do limite</b><br><span>12% · aviso enviado agora</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="historia" class="envelope secao" style="padding-top: 24px">
+    <div class="cabeca">
+      <span class="eyebrow">Nossa história</span>
+      <h2>Água que acaba sem aviso não é falta de água. É falta de informação.</h2>
+      <p>Somos a Nível. Nascemos de uma cena comum em condomínio: o morador abre a torneira e não sai nada. Só então alguém descobre que a caixa da torre secou. O zelador sobe ao telhado, o síndico liga para a administradora e a bomba é religada às pressas, com o prédio inteiro esperando.</p>
+      <p>Decidimos inverter essa ordem. Cada caixa d'água ganha um sensor, e a administradora acompanha o nível de todas as torres num painel. Quando a água chega no limite, o aviso chega antes da reclamação.</p>
+    </div>
+    <div class="grade-2">
+      <div class="cartao bloco">
+        <span class="chip critico" style="align-self: flex-start">Sem a Nível</span>
+        <ul class="lista-ponto">
+          <li>A falta d'água é descoberta pela reclamação do morador.</li>
+          <li>Ninguém sabe há quanto tempo a caixa vinha baixando.</li>
+          <li>Tampa aberta e bomba parada passam despercebidas.</li>
+          <li>Cada torre é uma surpresa diferente.</li>
+        </ul>
+      </div>
+      <div class="cartao bloco com-nivel">
+        <span class="chip" style="align-self: flex-start; background: #9DBDFF; color: #0C1A2B">Com a Nível</span>
+        <ul class="lista-ponto">
+          <li>O nível de cada caixa, de cada torre, em tempo real.</li>
+          <li>O aviso quando o nível fica insuficiente, antes de a água acabar.</li>
+          <li>O histórico que mostra quando cada caixa baixa e quanto tempo leva para encher.</li>
+          <li>Tampa aberta, bomba parada e umidade alta também viram alerta.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="promessa">Nossa promessa é simples: <span>nenhum condomínio pego de surpresa sem água.</span></p>
+  </section>
+
+  <section id="como" class="faixa-branca">
+    <div class="envelope secao">
+      <div class="cabeca"><span class="eyebrow">Como funciona</span><h2>Da caixa d'água ao seu painel em três passos.</h2></div>
+      <div class="grade-3">
+        <div class="cartao bloco" style="background: #F9FAFC"><span class="passo">01</span><h3>Sensor na caixa</h3><p>Uma placa com Wi-Fi mede o nível, a tampa, a bomba e o ambiente da casa de máquinas. Sem internet, ela continua avisando o zelador no local.</p></div>
+        <div class="cartao bloco" style="background: #F9FAFC"><span class="passo">02</span><h3>Nuvem com acesso controlado</h3><p>A cada 5 segundos o estado de cada torre vai para a nuvem. Só entra quem tem login, e cada placa só grava a própria torre.</p></div>
+        <div class="cartao bloco" style="background: #F9FAFC"><span class="passo">03</span><h3>Painel da administradora</h3><p>Todas as torres em tempo real, com alerta, histórico e comando à distância, no computador ou no celular.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="quem" class="envelope secao">
+    <div class="cabeca"><span class="eyebrow">Para quem</span><h2>Feito para quem cuida do condomínio.</h2></div>
+    <div class="grade-3">
+      <div class="cartao bloco"><h3>Administradoras</h3><p>Todos os condomínios e torres num lugar só, com o alerta chegando antes da reclamação do morador.</p></div>
+      <div class="cartao bloco"><h3>Síndicos</h3><p>O histórico de cada caixa para mostrar ao conselho e decidir manutenção com dado, não com achismo.</p></div>
+      <div class="cartao bloco"><h3>Zeladores</h3><p>O aviso no display da casa de máquinas e as mensagens da administradora, sem precisar de celular.</p></div>
+    </div>
+  </section>
+
+  <section class="chamada">
+    <div class="envelope">
+      <div style="flex: 1 1 520px; min-width: 0">
+        <h2 style="font-size: 38px; line-height: 1.15">Quer ver o painel com as caixas de verdade?</h2>
+        <p>Entre com a conta da sua administradora ou fale com a gente para instalar a Nível no seu condomínio.</p>
+      </div>
+      <div class="acoes" style="margin: 0">
+        <a class="btn primario" href="#/entrar">Entrar no painel</a>
+        <a class="btn" href="mailto:contato@exemplo.com" style="background: transparent; color: #FFFFFF; border-color: #3A4B61">Fale com a gente</a>
+      </div>
+    </div>
+  </section>
+  <footer class="rodape">
+    <div class="envelope">
+      <span class="marca" data-logo="escuro" style="color: #FFFFFF"><span>Nível</span></span>
+      <span>Empresa fictícia de um projeto acadêmico do Mestrado Profissional em Engenharia de Software da CESAR School.</span>
+    </div>
+  </footer>
+</div>
+
+<!-- ============================================================ login -->
+<div id="telaLogin" class="login" hidden>
+  <aside class="login-lado">
+    <a class="marca" href="#/" data-logo="escuro"><span>Nível</span></a>
+    <div>
+      <h1>O nível de cada torre, antes de faltar água.</h1>
+      <div class="barras" id="barrasLogin" aria-hidden="true"></div>
+      <p>Alerta na hora, histórico e comando à distância para as caixas d'água de todos os condomínios que a sua administradora cuida.</p>
+    </div>
+    <small>Empresa fictícia de um projeto acadêmico da CESAR School.</small>
+  </aside>
+  <main class="login-form">
+    <form id="formLogin">
+      <div><h2>Entrar</h2><p style="margin: 6px 0 0; color: var(--texto2)">Use a conta da sua administradora.</p></div>
+      <span class="chip local" id="seloLocalLogin" hidden>Local · dados simulados do emulador</span>
+      <label class="campo">E-mail <input id="email" type="email" autocomplete="username" placeholder="voce@administradora.com.br" required></label>
+      <label class="campo"><span style="display: flex; justify-content: space-between">Senha <button type="button" id="esqueci" style="border: 0; background: none; color: var(--acao); font-weight: 600; cursor: pointer; padding: 0">Esqueci a senha</button></span>
+        <input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha" required></label>
+      <button class="btn primario" type="submit">Entrar no painel</button>
+      <p class="erro" id="erroLogin" role="alert"></p>
+      <div class="nota"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#1D5CFF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Cada conta só vê os condomínios da própria administradora.</div>
+      <a href="#/" style="font-size: 14px; font-weight: 600; text-decoration: none">← Voltar para a página inicial</a>
+    </form>
+  </main>
+</div>
+
+<!-- ============================================================ o sistema -->
+<div id="telaApp" hidden>
+  <header class="app-topo">
+    <div class="envelope">
+      <a class="marca" href="#/painel" data-logo="claro"><span style="font-size: 19px">Nível</span></a>
+      <nav class="abas" aria-label="Seções do sistema">
+        <a href="#/painel" id="abaPainel">Painel</a>
+        <a href="#/dados" id="abaDados">Dados</a>
+      </nav>
+      <span class="condominio">Condomínio Exemplo</span>
+      <div class="dir">
+        <span class="chip local" id="seloLocal" hidden title="Banco do emulador, neste computador. Nada daqui chega ao banco real.">Local · dados simulados</span>
+        <span class="chip offline" id="chipOnline"><i></i><span>conectando</span></span>
+        <button class="icone" id="som" aria-pressed="false" aria-label="Tocar um aviso sonoro quando uma caixa ficar crítica" title="Som do alarme"></button>
+        <span class="usuario"><span class="avatar" id="avatar"></span><b id="nomeUsuario"></b></span>
+        <button class="btn pequeno" id="sair">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="pagina" id="vistaPainel" hidden>
+    <div class="cabeca-app">
+      <div><small id="saudacao"></small><h1 id="frase">Carregando as caixas…</h1></div>
+      <div class="kpis" id="kpis"></div>
+    </div>
+    <div class="painel-grade">
+      <section class="torres" id="torres" aria-label="Torres"><p class="vazio" id="semTorres">Aguardando a primeira leitura de alguma placa…</p></section>
+      <aside class="lateral">
+        <section class="cartao alerta-ativo" id="alertaAtivo" aria-live="polite"></section>
+        <section class="cartao comandos" aria-label="Comandos">
+          <div class="comandos-topo"><h2>Comandos</h2><div class="seg" id="alvo" role="group" aria-label="Torre que recebe o comando"></div></div>
+          <form id="fLimite">
+            <label><span>Limite mínimo <output id="limiteSaida">25%</output></span>
+              <input type="range" id="limite" min="10" max="60" step="1" value="25"></label>
+            <button class="btn pequeno" style="margin-top: 10px; width: 100%">Aplicar limite</button>
+          </form>
+          <form id="fMensagem">
+            <label>Mensagem para o zelador
+              <span class="linha-msg"><input id="mensagem" maxlength="40" placeholder="Ex.: verificar a boia" required><button aria-label="Enviar a mensagem" id="enviarMsg"></button></span></label>
+          </form>
+          <div class="linha-bomba"><span>Bomba de recalque</span><button class="chave" id="chBomba" aria-pressed="false" aria-label="Ligar ou desligar a bomba"></button></div>
+          <div class="titulo-lista">Últimos comandos</div>
+          <ul class="lista-cmd" id="comandos"></ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <main class="pagina" id="vistaDados" hidden>
+    <div class="cabeca-app">
+      <div><h1>Dados das caixas</h1><p>O histórico gravado por torre, com os eventos de alarme.</p></div>
+      <button class="btn escuro pequeno" id="csv">Baixar CSV</button>
+    </div>
+    <div class="cartao filtros">
+      <div class="filtro-torres" id="filtroTorres" role="group" aria-label="Torres"></div>
+      <span class="divisor"></span>
+      <div class="seg" role="group" aria-label="Grandeza">
+        <button data-metrica="nivel" aria-pressed="true">Nível</button>
+        <button data-metrica="temperatura" aria-pressed="false">Temperatura</button>
+        <button data-metrica="umidade" aria-pressed="false">Umidade</button>
+      </div>
+      <div class="seg" role="group" aria-label="Período" style="margin-left: auto">
+        <button data-periodo="15min" aria-pressed="false">15 min</button>
+        <button data-periodo="1h" aria-pressed="true">1 h</button>
+        <button data-periodo="24h" aria-pressed="false">24 h</button>
+      </div>
+    </div>
+    <div class="resumo" id="resumo"></div>
+    <section class="cartao grafico-cartao" aria-label="Gráfico">
+      <div class="grafico-topo"><h2 id="tituloGrafico">Nível das torres</h2><div class="legenda" id="legenda"></div></div>
+      <div class="grafico-caixa"><svg id="grafico" role="img" aria-label="Histórico das torres"></svg><div class="dica" id="dica" hidden></div></div>
+    </section>
+    <div class="dados-grade">
+      <section class="cartao leituras" aria-label="Leituras">
+        <h2>Leituras</h2>
+        <div class="tabela-caixa"><table><thead><tr><th>Horário</th><th>Torre</th><th>Nível</th><th>Temperatura</th><th>Umidade</th><th>Estado</th></tr></thead><tbody id="tabela"></tbody></table></div>
+      </section>
+      <section class="cartao eventos" aria-label="Eventos"><h2>Eventos</h2><ol class="lista-eventos" id="eventos"></ol></section>
+    </div>
+  </main>
+  <div class="toast" id="toast" role="status" hidden></div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

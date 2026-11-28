@@ -4,6 +4,25 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+## [0.4.0] - 2026-11-28
+
+Sprint 3, dashboard de monitoramento. O dashboard passa a ler o Firebase e vira o sistema web da Nível, publicado em https://caixa-dagua-54c28.web.app.
+
+### Adicionado
+- Sistema web da Nível (`dashboard/`): capa pública com a história da empresa, login da administradora e as abas Painel e Dados. Sem login, o Painel e os Dados não abrem, e o banco recusa a leitura (F14, RNF03). (#3, #6)
+- Painel em tempo real, sem recarregar a página: cada torre desenhada como uma caixa d'água em corte, com a água na cor do estado (normal, atenção, crítico, sem sinal), a linha do limite e o online ou offline pelo horário do servidor, com 15 s sem envio (F15, RF06). Frase de resumo, indicadores e o alerta ativo com "Reconhecer alarme". (#6)
+- Dados: gráfico de nível, temperatura ou umidade com filtro por torre e por período (15 min, 1 h, 24 h), em que só o período pedido desce do banco (F16, RF07), resumo do período, tabela das leituras, eventos e CSV do que está filtrado (F20). (#3, #6)
+- Comandos de limite, mensagem para o zelador, reconhecer alarme e bomba, cada um com o estado de pendente até a placa confirmar como executado (F17, F18, RF08, RF09). (#3, #6)
+- Simulador de torre (`firebase/simular_torre.py`) e emulador local do Firebase (`firebase/emulador.py`): os testes com dados simulados rodam só no computador, e o sistema aberto em `localhost` usa só o emulador. O banco real fica só com os dados das placas. (#3)
+
+### Corrigido
+- Revisão do #3: o botão da bomba segue o estado real da torre escolhida, sair limpa a tela, o histórico é reassinado a cada 5 min, um dado antigo não faz bipar ao abrir, o CSV baixa no Firefox e no Safari, o login diferencia sem internet de senha errada, e o simulador não para em erro de rede e aceita o `config.js` copiado do console. (#3)
+
+### Limitações conhecidas
+- A placa ainda não executa os comandos do dashboard: eles ficam pendentes até a v1.0.0. Hoje só o simulador os confirma.
+- A tampa aparece como aberta sempre que a luz passa de 50%, então uma placa fora da caixa, numa sala iluminada, mostra a tampa aberta.
+- A v0.2.0 (dispositivo e interface local: proximidade, gestos, acelerômetro, som, telas e navegação) segue em aberto.
+
 ## [0.3.0] - 2026-11-28
 
 Sprint 2, conectividade e dados. A placa deixa de mandar para o servidor local e grava direto no Firebase, com a conta dela.
