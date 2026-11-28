@@ -4,6 +4,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 
 ## [Não lançado]
 
+### Adicionado
+- Na capa, a seção "Veja funcionando", com o vídeo de apresentação de 59 s (`dashboard/docs/nivel-comercial.mp4`), narrado e com legendas em português (`nivel-comercial.vtt`). O vídeo mostra o sistema real com os dados de um condomínio fictício, gerados só no emulador local. Ele só carrega quando a pessoa aperta o play, e o service worker não guarda nada de `docs/`.
+
 ## [1.0.0] - 2026-11-28
 
 Sprint 4, comandos, alarmes e fechamento.

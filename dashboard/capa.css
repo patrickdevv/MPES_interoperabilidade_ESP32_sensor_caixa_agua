@@ -53,6 +53,11 @@
 .chamada .envelope { padding-top: 80px; padding-bottom: 80px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center; justify-content: space-between; }
 .chamada h2 { font-size: 38px; line-height: 1.15; }
 .chamada p { color: var(--marinho-texto); font-size: 17px; margin: 12px 0 0; }
+/* o vídeo de apresentação */
+.video-moldura { aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; border: 1px solid var(--linha);
+  background: #0C1A2B; box-shadow: 0 30px 70px -40px var(--sombra); }
+.video-moldura video { display: block; width: 100%; height: 100%; object-fit: cover; }
+
 /* a especificação em PDF, para baixar */
 .documentos { padding-bottom: 96px; }
 .doc { padding: 28px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
@@ -131,6 +136,7 @@
   .bloco h3 { font-size: 19px; }
   .lista-ponto { font-size: 15px; gap: 12px; }
   .promessa { font-size: 22px; }
+  .video-moldura { border-radius: 14px; }
   .documentos { padding-bottom: 56px; }
   .doc { padding: 22px; gap: 16px; border-radius: 18px; }
   .doc-icone { width: 52px; height: 52px; border-radius: 14px; }
