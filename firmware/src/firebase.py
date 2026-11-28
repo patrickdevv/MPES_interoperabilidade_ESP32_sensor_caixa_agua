@@ -25,8 +25,30 @@ try:
 except ImportError:  # MicroPython antigo
     import urequests as requests
 
+# DNS guardado: o requests consulta o DNS a cada requisição, e no MicroPython essa consulta
+# não tem tempo limite (numa rede ruim ela trava a thread de rede). Cada endereço é
+# resolvido uma vez e reaproveitado por 10 min.
+try:
+    import socket as _socket
+    _getaddrinfo_original = _socket.getaddrinfo
+    _cache_dns = {}
+
+    def _getaddrinfo_com_cache(host, porta, *args):
+        chave = (host, porta)
+        agora = _ms()
+        item = _cache_dns.get(chave)
+        if item and not _passou(item[0], 600000):
+            return item[1]
+        r = _getaddrinfo_original(host, porta, *args)
+        _cache_dns[chave] = (agora, r)
+        return r
+
+    _socket.getaddrinfo = _getaddrinfo_com_cache
+except (ImportError, AttributeError):
+    pass
+
 AGORA_SERVIDOR = {".sv": "timestamp"}  # o Firebase troca pelo horário do servidor
-VERSAO_FIRMWARE = "0.3.0"
+VERSAO_FIRMWARE = "1.0.0"
 
 
 def _ms():
@@ -104,11 +126,16 @@ class Firebase:
         """Estado atual (a cada 5 s). `ultimas` precisa de nivel, limite e estado.
         latest e status vão numa requisição só (atualização de vários caminhos; as regras
         valem para cada caminho): numa rede lenta, cada requisição HTTPS leva segundos."""
-        self._pedir("PATCH", "", {
+        resp = self._pedir("PATCH", "", {
             "latest": ultimas,
             "status": {"online": True, "vistoPorUltimo": AGORA_SERVIDOR,
                        "versaoFirmware": VERSAO_FIRMWARE, "rssi": rssi},
         })
+        # a resposta traz o horário do servidor já resolvido: serve de relógio para a placa
+        try:
+            return resp["status"]["vistoPorUltimo"]
+        except (KeyError, TypeError):
+            return None
 
     def gravar_historico(self, leitura):
         """Um ponto do histórico (a cada 30 s). Precisa de nivel, temperatura e umidade."""
