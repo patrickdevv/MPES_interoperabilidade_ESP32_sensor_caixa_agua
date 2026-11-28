@@ -12,7 +12,8 @@
   };
   const aplica = (tema) => {
     raiz.dataset.tema = tema;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tema === "escuro" ? "#0B1522" : "#FFFFFF");
+    // há um theme-color por esquema do sistema; o tema escolhido no botão vale para os dois
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", tema === "escuro" ? "#0B1522" : "#FFFFFF"));
   };
   aplica(guardado() || (escuroNoSistema.matches ? "escuro" : "claro"));
   // sem escolha guardada, acompanha o sistema quando ele muda

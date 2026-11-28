@@ -65,7 +65,7 @@ html.trocando-rota::view-transition-new(root) { animation: chega .4s var(--chega
 .pagina { view-transition-name: conteudo; }
 ::view-transition-old(conteudo) { animation: sai .16s ease both; }
 ::view-transition-new(conteudo) { animation: chega .38s var(--chega) both; }
-html.trocando-tema .app-topo, html.trocando-tema .pagina { view-transition-name: none; }
+html.trocando-tema .app-topo, html.trocando-tema .pagina, html.trocando-tema .abas { view-transition-name: none; }
 /* a capa aparece por partes conforme a pessoa rola */
 html.js [data-revela] { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .7s var(--chega); }
 html.js [data-revela].visivel { opacity: 1; transform: none; }
@@ -185,7 +185,23 @@ input:focus { outline: none; border-color: var(--acao); box-shadow: 0 0 0 4px co
 .promessa span { color: var(--acao); }
 .chamada { background: var(--marinho); color: #FFFFFF; }
 .chamada .envelope { padding-top: 80px; padding-bottom: 80px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center; justify-content: space-between; }
+.chamada h2 { font-size: 38px; line-height: 1.15; }
 .chamada p { color: var(--marinho-texto); font-size: 17px; margin: 12px 0 0; }
+/* a especificação em PDF, para baixar */
+.documentos { padding-bottom: 96px; }
+.doc { padding: 28px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; }
+.doc-icone { flex: none; width: 64px; height: 64px; border-radius: 18px; background: var(--realce-fundo); color: var(--acao); display: grid; place-items: center; }
+.doc-icone svg { width: 32px; height: 32px; }
+.doc-texto { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.doc-texto h2 { font-size: 26px; line-height: 1.2; letter-spacing: -0.025em; }
+.doc-texto p { margin: 0; color: var(--texto2); line-height: 1.6; }
+/* instalar o app: o botão só aparece quando o navegador oferece a instalação (ou no iPhone, com a dica) */
+.instalar .ic { width: 17px; height: 17px; }
+.dica-ios { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; max-width: 420px; margin: 0 auto;
+  background: var(--sup); border: 1px solid var(--linha); border-radius: 18px; padding: 16px 18px; box-shadow: 0 24px 50px -20px var(--sombra);
+  display: grid; gap: 6px; animation: toast-chega .35s var(--chega) both; }
+.dica-ios p { margin: 0 0 6px; color: var(--texto2); font-size: 14px; line-height: 1.5; }
+.dica-ios .btn { justify-self: end; }
 .rodape { background: var(--marinho); border-top: 1px solid var(--marinho-borda); color: var(--marinho-texto); font-size: 14px; }
 .rodape .envelope { padding-top: 28px; padding-bottom: 28px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; }
 
@@ -315,6 +331,7 @@ input[type="range"] { accent-color: var(--acao); width: 100%; }
 .filtro-torres button[aria-pressed="true"] { background: var(--realce-fundo); border-color: var(--realce-borda); }
 .filtro-torres i { width: 9px; height: 9px; border-radius: 3px; }
 .divisor { width: 1px; height: 28px; background: var(--linha); }
+.periodo { margin-left: auto; }
 .resumo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .resumo > div { background: var(--sup); border: 1px solid var(--linha); border-radius: 16px; padding: 14px 16px; min-height: 92px; }
 .resumo small { display: block; font-size: 12px; color: var(--apagado); font-weight: 600; }
@@ -369,6 +386,124 @@ td.forte { font-weight: 700; }
   .app-topo .envelope { height: auto; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; gap: 12px; }
   .abas { height: 44px; }
   .condominio, .usuario b { display: none; }
+}
+
+/* ------------------------------------------------------------ celular: uma barra só no topo e as abas embaixo, como app */
+.aba-ic, .sair-ic { display: none; }
+@media (max-width: 720px) {
+  .envelope { padding: 0 18px; }
+
+  /* capa */
+  .topo-capa .envelope { flex-wrap: nowrap; padding-top: 10px; padding-bottom: 10px; gap: 10px; }
+  .topo-capa nav { gap: 8px; flex-wrap: nowrap; }
+  .topo-capa nav a:not(.btn) { display: none; }
+  .instalar { width: 40px; height: 40px; padding: 0; }
+  .instalar span { display: none; }
+  .heroi { gap: 40px; padding-top: 36px; padding-bottom: 56px; }
+  .heroi h1 { font-size: 38px; margin: 16px 0 14px; }
+  .heroi p { font-size: 17px; }
+  .selo { font-size: 12px; padding: 6px 11px; }
+  .acoes { margin-top: 24px; gap: 10px; }
+  .acoes .btn { flex: 1 1 auto; padding: 13px 16px; white-space: nowrap; }
+  .vitrine { padding: 16px; border-radius: 18px; }
+  .vitrine-topo { margin-bottom: 14px; gap: 10px; }
+  .vitrine-topo strong { font-size: 16px; }
+  .vitrine-caixas { gap: 8px; }
+  .vitrine-caixas > div { padding: 10px 6px; border-radius: 12px; }
+  .vitrine-caixas strong { font-size: 22px; }
+  .secao { padding-top: 56px; padding-bottom: 56px; gap: 28px; }
+  .secao h2, .chamada h2 { font-size: 28px; line-height: 1.18; }
+  .cabeca p { font-size: 16px; line-height: 1.65; }
+  .grade-2, .grade-3 { gap: 14px; }
+  .bloco { padding: 22px; gap: 14px; border-radius: 18px; }
+  .bloco h3 { font-size: 19px; }
+  .lista-ponto { font-size: 15px; gap: 12px; }
+  .promessa { font-size: 22px; }
+  .documentos { padding-bottom: 56px; }
+  .doc { padding: 22px; gap: 16px; border-radius: 18px; }
+  .doc-icone { width: 52px; height: 52px; border-radius: 14px; }
+  .doc-icone svg { width: 26px; height: 26px; }
+  .doc-texto { flex-basis: 100%; }
+  .doc-texto h2 { font-size: 22px; }
+  .doc .btn { width: 100%; }
+  .chamada .envelope { padding-top: 56px; padding-bottom: 56px; gap: 24px; }
+  .chamada .acoes { width: 100%; }
+  .rodape .envelope { flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 24px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+  /* login: no celular o formulário vem logo, sem a vitrine das caixas */
+  .login-lado { flex-basis: 100%; padding: 24px 18px 28px; gap: 20px; }
+  .login-lado h1 { font-size: 28px; }
+  .login-lado .barras, .login-lado p { display: none; }
+  .login-form { flex-basis: 100%; padding: 28px 18px calc(32px + env(safe-area-inset-bottom)); align-items: flex-start; }
+  .login-form h2 { font-size: 26px; }
+  .login-form .tema-btn { top: 22px; right: 18px; }
+
+  /* o sistema: topo de 56 px numa linha só */
+  .app-topo .envelope { height: 56px; flex-wrap: nowrap; padding-top: 0; padding-bottom: 0; gap: 8px; }
+  .app-topo .dir { gap: 6px; }
+  .app-topo .icone { width: 36px; height: 36px; border-radius: 10px; }
+  .app-topo .chip { font-size: 12px; padding: 5px 9px; gap: 6px; }
+  .avatar { width: 32px; height: 32px; font-size: 14px; }
+  #sair { width: 36px; height: 36px; padding: 0; border-radius: 10px; }
+  .sair-txt { display: none; }
+  .sair-ic { display: block; }
+  /* o selo do emulador (só em localhost) vira uma faixa fina logo abaixo do topo */
+  #seloLocal { position: absolute; left: 0; right: 0; top: 100%; justify-content: center; border-radius: 0; font-size: 11px; padding: 3px 8px; }
+
+  /* as abas viram a barra de navegação de baixo */
+  .abas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: auto; gap: 8px;
+    display: grid; grid-template-columns: 1fr 1fr; padding: 6px 16px calc(6px + env(safe-area-inset-bottom));
+    background: var(--sup); box-shadow: 0 -8px 24px -18px var(--sombra);
+    border-top: 1px solid var(--linha); view-transition-name: abas-app; }
+  .abas a { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 0; min-height: 54px; font-size: 12px; font-weight: 600; border-bottom: 0; }
+  .abas a[aria-current="page"] { color: var(--acao); border-bottom-color: transparent; }
+  .aba-ic { display: block; width: 22px; height: 22px; padding: 4px 20px; box-sizing: content-box; border-radius: 999px; transition: background .25s; }
+  .abas a[aria-current="page"] .aba-ic { background: var(--realce-fundo); }
+  .pagina { padding: 18px 16px calc(96px + env(safe-area-inset-bottom)); gap: 16px; }
+  .app-topo:has(#seloLocal:not([hidden])) ~ .pagina { padding-top: 38px; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+
+  /* painel */
+  .cabeca-app { gap: 14px; }
+  .cabeca-app h1 { font-size: 24px; line-height: 1.2; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .kpi { min-width: 0; padding: 8px 9px; border-radius: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; }
+  .kpi small { font-size: 11px; line-height: 1.25; }
+  .kpi strong { font-size: 19px; }
+  .painel-grade { gap: 16px; }
+  .torres { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .torre { padding: 16px; gap: 12px; border-radius: 18px; }
+  .torre .caixa-svg { max-width: 250px; }
+  .torre-leitura strong { font-size: 40px; }
+  .alerta-ativo, .comandos { padding: 16px; }
+
+  /* dados */
+  #vistaDados .cabeca-app { flex-wrap: nowrap; align-items: flex-start; }
+  #vistaDados .cabeca-app > div { min-width: 0; }
+  #csv { flex: none; }
+  /* numa linha só (nowrap), a coluna não alarga com os botões das torres, que rolam de lado */
+  .filtros { padding: 10px; gap: 10px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .divisor { display: none; }
+  .filtro-torres { min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px; }
+  .filtro-torres::-webkit-scrollbar { display: none; }
+  .filtro-torres button { flex: none; }
+  .filtros .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .filtros .seg button { padding: 8px 4px; font-size: 13px; }
+  .periodo { margin-left: 0; }
+  .resumo { gap: 10px; }
+  .resumo > div { padding: 12px 14px; min-height: 0; border-radius: 14px; }
+  .resumo strong { font-size: 21px; }
+  .grafico-cartao, .leituras, .eventos { padding: 16px; }
+  #grafico { height: 240px; }
+  table { font-size: 13px; }
+  th, td { white-space: nowrap; }
+  th { padding: 9px 10px; }
+  td { padding: 10px; }
+}
+/* tela bem estreita: no topo do sistema fica só a gota, sem o nome */
+@media (max-width: 420px) {
+  .app-topo .marca-nome { display: none; }
+  .heroi h1 { font-size: 34px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01s !important; }
